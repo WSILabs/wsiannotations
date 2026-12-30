@@ -107,3 +107,9 @@ The tests read every corpus sample and compare it with its expected reading, as 
 and Python tests do. They also check that the cgo build compiles the same sources as
 `CMakeLists.txt`, at the same version. CI runs them on Linux (gcc), macOS (Apple clang)
 and Windows (winlibs gcc, and MSYS2 UCRT64 gcc).
+
+**After changing the C++ sources, rebuild them:** `go test -a ./go/` (two minutes or so), or `go clean -cache`
+first. The `go/cc_*.cpp` files only `#include` the sources under `core/`, `capi/` and
+`third_party/`, and Go's build cache keys on the package's own files: an edit outside `go/`
+doesn't invalidate it, so a plain `go test` can pass on the old code. CI starts with an
+empty cache. Installing a release isn't affected (a new version is a new module).
