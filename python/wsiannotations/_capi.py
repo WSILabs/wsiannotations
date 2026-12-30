@@ -183,8 +183,9 @@ def take_bytes(ptr, size):
 
 
 def take_string(ptr, size):
-    """Copies a library-owned buffer into a str and frees it."""
+    """Copies a library-owned buffer into a str and frees it: decoded where it is, not
+    through bytes first (a large document's JSON is gigabytes)."""
     try:
-        return copy_out(ptr, size).decode("utf-8")
+        return str(memoryview((ctypes.c_ubyte * size).from_address(ptr)), "utf-8") if size else ""
     finally:
         lib.wsiannotations_free(ptr)

@@ -1,6 +1,7 @@
 // The reader's leniency and the writer's form, rule by rule from model.md.
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <set>
@@ -10,6 +11,7 @@
 #include "doctest.h"
 #include "wsiannotations/formats.hpp"
 #include "wsiannotations/json.hpp"
+#include "yyjson.h"
 
 using namespace wsiannotations;
 
@@ -1323,4 +1325,69 @@ TEST_CASE("Ragged arrays: one family in GeoArrow's layout, and back") {
     CHECK_THROWS_AS(fromRagged(1, pts.coords.data(), 1, {}), std::invalid_argument);  // no offsets
     const int64_t down[] = {0, 1, 0, 1};
     CHECK_THROWS_AS(fromRagged(1, r.coords.data(), 1, {{down, 4}}), std::invalid_argument);
+}
+
+// writeJson's compact text is written as it goes (json.cpp, StreamWriter), its pretty text by
+// building a yyjson tree. They must be the same JSON, byte for byte once the pretty is
+// minified: across the corpus, the schema's valid documents, and the awkward cases.
+namespace {
+std::string minified(const std::string& json) {
+    std::unique_ptr<yyjson_doc, void (*)(yyjson_doc*)> d(yyjson_read(json.data(), json.size(), 0), yyjson_doc_free);
+    REQUIRE(d);
+    size_t len = 0;
+    char* s = yyjson_write(d.get(), 0, &len);
+    std::string out(s, len);
+    std::free(s);
+    return out;
+}
+
+void sameBothWays(const Document& d, const std::string& what) {
+    WriteOptions pretty;
+    pretty.pretty = true;
+    const std::string compact = writeJson(d);
+    INFO(what);
+    CHECK(compact == minified(writeJson(d, pretty)));
+    size_t size = 0;
+    char* buffer = writeJsonBuffer(d, {}, &size);
+    CHECK(std::string(buffer, size) == compact);
+    CHECK(buffer[size] == '\0');
+    std::free(buffer);
+}
+}  // namespace
+
+TEST_CASE("Canonical JSON: the compact writer's bytes are the tree writer's") {
+    namespace fs = std::filesystem;
+    int n = 0;
+    for (const auto& e : fs::recursive_directory_iterator(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats")) {
+        if (!e.is_regular_file()) continue;
+        const std::string name = e.path().filename().string();
+        if (name.find(".expected.") != std::string::npos || name == "README.md") continue;
+        try {
+            sameBothWays(readAnnotationsFile(e.path().string()).document, name);
+            ++n;
+        } catch (const ReadError&) {  // needs its slide (NDPA), or isn't a sample on its own
+        }
+    }
+    for (const auto& e : fs::directory_iterator(WSIANNOTATIONS_SOURCE_DIR "/schema/tests/valid")) {
+        sameBothWays(readJson(slurpFile(e.path().string().c_str())).document, e.path().filename().string());
+        ++n;
+    }
+    CHECK(n > 30);
+
+    // Text yyjson escapes or checks (quotes, backslashes, controls, UTF-8), kept JSON with
+    // spaces and escapes, extras on features, -0, large and small numbers, every geometry.
+    const Document d = readJson(R"j({"wsiAnnotations":{"version":"1.0","x":1},"extra":{"a" : [1, 2.50]},
+      "classes":[{"name":"T\u00fcmor \"A\""}],
+      "layers":[{"id":"l\\1","name":"tab\there","custom":true,"features":[
+        {"type":"Feature","id":"a\u0001b","geometry":{"type":"Point","coordinates":[-0.0,1e20]},
+         "properties":{ "name" : "caf\u00e9 \ud83d\ude00", "n": 1.0e-7, "u":"\u2028\u007f" },"bbox":[0, 0, 1, 1]},
+        {"type":"Feature","id":"m","geometry":{"type":"MultiPolygon","coordinates":
+          [[[[0,0],[10,0],[10,10],[0,0]],[[1,1],[2,1],[2,2],[1,1]]],[[[20,20],[30,20],[30,30],[20,20]]]]},"properties":{}},
+        {"type":"Feature","id":"ml","geometry":{"type":"MultiLineString","coordinates":[[[0,0],[1.25,2]],[[3,3],[4,4]]]},"properties":{}},
+        {"type":"Feature","id":"mp","geometry":{"type":"MultiPoint","coordinates":[[0.1,0.2],[3,4]]},"properties":{}},
+        {"type":"Feature","id":"ls","geometry":{"type":"LineString","coordinates":[[123456789.125,-0.000001],[9007199254740993,2]]},"properties":{}}]},
+       {"id":"empty","features":[]}]})j")
+                             .document;
+    sameBothWays(d, "awkward");
+    sameBothWays(Document{}, "empty");
 }

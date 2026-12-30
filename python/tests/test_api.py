@@ -116,3 +116,16 @@ def test_buffers_are_copied_whole():
     buf = ctypes.create_string_buffer(data, len(data))
     assert _capi.copy_out(ctypes.addressof(buf), len(data)) == data
     assert _capi.copy_out(ctypes.addressof(buf), 0) == b""
+
+
+def test_strings_are_decoded_where_they_are():
+    """take_string decodes the library's buffer in place (not through bytes) and frees it:
+    UTF-8 whole, NULs included; nothing for an empty one."""
+    from wsiannotations import _capi
+
+    doc = wa.Document.from_data(json.dumps({"layers": [{"id": "l", "name": "Tümor \U0001f600 café",
+                                                       "features": []}]}).encode(), name="doc.json")
+    text = doc.to_json()
+    assert "Tümor \U0001f600 café" in text
+    assert json.loads(text)["layers"][0]["name"] == "Tümor \U0001f600 café"
+    assert _capi.take_string(None, 0) == ""

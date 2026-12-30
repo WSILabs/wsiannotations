@@ -260,7 +260,9 @@ wsiannotations_status wsiannotations_document_write_json(const wsiannotations_do
     return guarded([&] {
         WriteOptions o;
         o.pretty = (flags & WSIANNOTATIONS_WRITE_PRETTY) != 0;
-        return giveString(writeJson(doc->doc, o), out, size);
+        // Handed over as written, not copied: for a large document it's gigabytes.
+        *out = writeJsonBuffer(doc->doc, o, size);
+        return WSIANNOTATIONS_OK;
     });
 }
 
