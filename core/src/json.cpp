@@ -1845,6 +1845,40 @@ double shortestFloat(float x) {
     return yyjson_get_num(&read);
 }
 
+namespace {
+// yyjson's shortest text for a value it holds, "20" for 20.0 as number() writes it.
+void appendYyjson(std::string* out, yyjson_mut_val* val, double fallback) {
+    char buf[40];
+    char* end = yyjson_mut_write_number(val, buf);
+    if (!end) {
+        *out += shortestNumber(fallback);
+        return;
+    }
+    if (end - buf > 2 && end[-2] == '.' && end[-1] == '0') end -= 2;
+    out->append(buf, end);
+}
+}  // namespace
+
+void appendShortestFloat(std::string* out, float x) {
+    if (!std::isfinite(x)) {
+        *out += shortestNumber(double(x));
+        return;
+    }
+    yyjson_mut_val val;
+    yyjson_mut_set_float(&val, x);
+    appendYyjson(out, &val, double(x));
+}
+
+void appendShortest(std::string* out, double x) {
+    if (!std::isfinite(x)) {
+        *out += shortestNumber(x);
+        return;
+    }
+    yyjson_mut_val val;
+    yyjson_mut_set_real(&val, x);
+    appendYyjson(out, &val, x);
+}
+
 std::string shortestNumber(double v) {
     if (!std::isfinite(v)) return nonFinite(v);
     const Decimal d = decimal(v);

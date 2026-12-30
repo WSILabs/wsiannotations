@@ -13,8 +13,8 @@ canonical meaning in `properties`.
 **Shape hints are used only where they fit** (model.md, "Shape hints"): an ellipse hint
 whose ring is no longer the model's axis-aligned ellipse, or an `angle` (1.1) its ring
 doesn't fit, is ignored, and the shape written as the polygon it is. A turned ellipse,
-rectangle or square goes out turned to HistomicsTK; formats with no turned shapes (Aperio,
-NDPA, ASAP, and DICOM for now) write it as a polygon and report the `shape hint`.
+rectangle or square goes out turned to HistomicsTK and DICOM; formats with no turned shapes
+(Aperio, NDPA, ASAP) write it as a polygon and report the `shape hint`.
 
 Status: the formats documented here (Aperio XML, NDPA) come from their specs. Plain
 GeoJSON, QuPath and wsi-viewer come from what openscope and wsi-viewer read and write.
@@ -791,8 +791,15 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
     exactly as points (ALOVAS 1 counts points) is read as points, reported (`index-unit`);
     one that fits both ways is read as values, as the standard says.
   - `RECTANGLE`: its 4 corners as a polygon; an axis-aligned square gets the square hint.
-  - `ELLIPSE`: 4 points, the major axis's ends then the minor's. Axis-aligned, the model's
-    ring with the ellipse hint; turned, the ring turned to the major axis, without a hint.
+    A turned one whose sides are square to each other (within 1e-6 of its size) gets the
+    `angle` hint (1.1), its first side's direction in -90 to 90, and the square hint when
+    it's square.
+  - `ELLIPSE`: 4 points, the major axis's ends then the minor's: the model's ring with the
+    ellipse hint, axis-aligned (within 1e-6) or turned to the major axis, with the `angle`
+    hint (1.1, -90 to 90). The 4 points are kept as `dicom.points`, as the file has them
+    (floats as the shortest decimal that's the same float): a file's axes needn't be quite
+    perpendicular or share a center (IDC's are 1e-4 px off), which the model's ring can't
+    say.
   - Coordinates from `PointCoordinatesData` (32-bit floats, read as the shortest decimal
     that's the same float) or `DoublePointCoordinatesData`.
 - **Classes:** one per `AnnotationPropertyTypeCodeSequence` meaning (e.g. "Nucleus"), each
@@ -848,9 +855,10 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
   the file uses it. No `AnnotationAppliesToAllZPlanes` or `CommonZCoordinateValue`: the
   standard has them only for `3D` coordinates.
 - **Groups:** one per layer, class and graphic type, in order: a point `POINT`, a line
-  `POLYLINE`, a polygon `ELLIPSE` (ellipse or circle hint, or a turned ellipse the reader
-  made), `RECTANGLE` (an axis-aligned 4-corner ring, or one from a `RECTANGLE` group), else
-  `POLYGON` (a turned ellipse or rectangle from elsewhere, for now, reported); a Multi* feature an annotation per part. Labeled by the layer's name (by the
+  `POLYLINE`, a polygon `ELLIPSE` (ellipse or circle hint, or a turned ellipse: the
+  `dicom.points` the reader kept while the ring is still the one read from them, else the
+  axes' ends from the `angle` hint), `RECTANGLE` (an axis-aligned 4-corner ring, a turned
+  one with an `angle` hint that fits, or one from a `RECTANGLE` group), else `POLYGON`; a Multi* feature an annotation per part. Labeled by the layer's name (by the
   class when a layer has several), colored by the class's color or the layer's (CIELab).
   Codes: the class's category, code and modifiers, with their versions and equivalents
   (model.md, "Codes"); for what the class doesn't have, the local category "Annotation"
@@ -865,8 +873,8 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
   floats when every one in the group is one, else doubles: exactly a float, or the
   shortest decimal the reader reads a float as (20.4), or within 1e-12 of that (an
   ellipse's axes, worked back from its ring). So a file read from floats is written as
-  floats, not at twice the size; a turned ellipse whose axes weren't exact in its floats
-  comes back as doubles. A layer the reader made from a group
+  floats, not at twice the size, and an ellipse read from DICOM comes back as the points it
+  had, byte for byte. A layer the reader made from a group
   gets its measurements (`dicom.measurements`, with their kept definitions) back.
 - **Reported, once per kind:** holes (Supplement 222 has none: outer rings are written),
   `negative` regions, names, arrows and rulers (lines), splines and circles, features' own

@@ -441,6 +441,39 @@ def angle_degrees(rotation):
     return int(d) if d == int(d) else d
 
 
+def half_turn(t):
+    """An axis's direction, in radians, in -pi/2 to pi/2 (the other end of the same axis)."""
+    if t > math.pi / 2:
+        return t - math.pi
+    if t <= -math.pi / 2:
+        return t + math.pi
+    return t
+
+
+def whole(v):
+    """20.0 as 20, as the library writes it."""
+    return int(v) if v == int(v) and abs(v) < 2 ** 53 else v
+
+
+def turned_rectangle(ring, angle, square):
+    """model.md's angle hint on a 4-corner ring: sides along u and v in turn, the first along
+    +-u, neither degenerate, equal for a square; within 1e-6 of the bounding box's size."""
+    if len(ring) != 5:
+        return False
+    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+    tol = 1e-6 * max(max(xs) - min(xs), max(ys) - min(ys))
+    t = math.radians(angle)
+    u, v = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+    sides = []
+    for i, (p, q) in enumerate(zip(ring, ring[1:])):
+        e = (q[0] - p[0], q[1] - p[1])
+        along, across = (u, v) if i % 2 == 0 else (v, u)
+        if abs(e[0] * across[0] + e[1] * across[1]) > tol:
+            return False
+        sides.append(abs(e[0] * along[0] + e[1] * along[1]))
+    return min(sides) > tol and (not square or abs(sides[0] - sides[1]) <= tol)
+
+
 def rotated(ring, cx, cy, rotation):
     """large_image's rotation about the center, in pixel coordinates (y down)."""
     if rotation == 0:
@@ -875,7 +908,8 @@ def read_dicom(path, slide):
             extra["measurements"] = [dicom_json(m, utf8, (0x00660132,)) for m in measures]
         kind = dicom_type = dicom_text(g, 0x00700023, utf8)
         n = int(dicom_nums(g, 0x006A000C)[0]) if 0x006A000C in g else 0
-        coords = dicom_nums(g, 0x00660016) if 0x00660016 in g else dicom_nums(g, 0x00660022)
+        floats = 0x00660016 in g  # OF, not OD: an ellipse's kept points written as the floats they are
+        coords = dicom_nums(g, 0x00660016) if floats else dicom_nums(g, 0x00660022)
         fixed = {"POINT": 1, "RECTANGLE": 4, "ELLIPSE": 4}.get(dicom_type, 0)
         spans = []
         if fixed:
@@ -938,7 +972,7 @@ def read_dicom(path, slide):
             if not all(math.isfinite(x) for p in pts for x in p):
                 warnings.append(f"{fid} has a coordinate that isn't a number; skipped")
                 continue
-            props, hint = {}, None
+            props, hint, angle, points = {}, None, 0, None
             if kind == "POINT":
                 geom = ("Point", pts[0])
             elif kind == "RECTANGLE":
@@ -952,6 +986,15 @@ def read_dicom(path, slide):
                                            for p, q in zip(pts, pts[1:] + pts[:1]))
                 if aligned and abs(w - h) <= tol and min(w, h) > tol:
                     hint = "square"
+                if not aligned and size > 0:  # turned: its first side's angle, when it's a rectangle
+                    t = half_turn(math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]))
+                    a = angle_degrees(t)
+                    sides = [math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(ring, ring[1:])]
+                    square = abs(sides[0] - sides[1]) <= tol
+                    if turned_rectangle(ring, a, square):
+                        angle = a
+                        if square:
+                            hint = "square"
             elif kind == "ELLIPSE":
                 p0, p1, p2, p3 = pts
                 cx, cy = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
@@ -962,11 +1005,13 @@ def read_dicom(path, slide):
                     geom, hint = ("Polygon", [ellipse_ring(cx, cy, major, minor)]), "ellipse"
                 elif abs(p1[0] - p0[0]) <= tol and abs(p3[1] - p2[1]) <= tol:
                     geom, hint = ("Polygon", [ellipse_ring(cx, cy, minor, major)]), "ellipse"
-                else:
-                    t = math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+                else:  # turned to the major axis, the ring starting at its end toward +x
+                    t = half_turn(math.atan2(p1[1] - p0[1], p1[0] - p0[0]))
                     ct, st = math.cos(t), math.sin(t)
                     geom = ("Polygon", [[[cx + x * ct - y * st, cy + x * st + y * ct]
                                          for x, y in ellipse_ring(0, 0, major, minor)]])
+                    hint, angle = "ellipse", angle_degrees(t)
+                points = [[whole(float32(x) if floats else x) for x in p] for p in pts]
             elif kind == "POLYGON" and len(pts) >= 3:
                 geom = ("Polygon", [closed(pts)])
             elif len(pts) >= 2:
@@ -982,10 +1027,16 @@ def read_dicom(path, slide):
                 continue
             if hint:
                 props["shape"] = hint
+            if angle:
+                props["angle"] = angle
             if meaning:
                 props["classification"] = {"name": meaning}
-            if measured[i]:
-                props["dicom"] = {"measurements": measured[i]}
+            if measured[i] or points:
+                props["dicom"] = {}
+                if measured[i]:
+                    props["dicom"]["measurements"] = measured[i]
+                if points:
+                    props["dicom"]["points"] = points
             features.append(feature(fid, geom[0], geom[1], props))
         layer_extra = {"provenance": provenance} if provenance else {}
         layer_extra["dicom"] = extra

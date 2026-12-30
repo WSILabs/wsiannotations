@@ -477,9 +477,10 @@ back byte for byte.
         tagged `spec-1.1` with the release.)
   - [x] HistomicsTK: `rotation` read as the angle; turned ellipses and rectangles written
         with it.
-  - [ ] DICOM: a turned `ELLIPSE` or `RECTANGLE` read with the angle; written from it.
-        The source's points kept (`dicom` format properties) and written back while the
-        ring still fits them, so IDC's inexact floats come back byte for byte.
+  - [x] DICOM: a turned `ELLIPSE` or `RECTANGLE` read with the angle; written from it.
+        The source's points kept (`dicom.points`) and written back while the ring is still
+        the one read from them, so IDC's inexact floats come back byte for byte (11.5 MiB
+        again, not 21.8).
 - [x] **Ellipses as center and axes alone, without the polygon:** not taken (2026-12-30).
       It would break GeoJSON (RFC 7946 has no ellipse and forbids new types) and every 1.0
       reader, and the size only matters for files of hundreds of thousands of detected
