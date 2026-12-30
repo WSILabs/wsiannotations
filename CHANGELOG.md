@@ -13,6 +13,12 @@ skipped as having a bad index. A list that's bad as values but fits exactly as p
 read as points, with an `index-unit` warning. All 35 annotation objects of the 2025 WG-26
 Pathology Connectathon now read, and three of them are in the corpus.
 
+**Python and Go: documents whose output passes 2 GiB.** Both bindings copied the library's
+buffers with a function whose length is a C `int` (`ctypes.string_at`, `C.GoBytes`), so
+`to_json` on a document of more than 2 GiB of JSON failed in Python and panicked in
+Go. IDC's ellipses for one 2024 Connectathon slide, about 500,000 of them, write 2.5 GiB. Both
+now copy by the full `size_t` length.
+
 ## 0.1.6 (2026-12-26)
 
 **Geometry: no more slivers crossing themselves** (#83). Where an offset or a boolean leaves a
