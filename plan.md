@@ -446,11 +446,11 @@ most of it already: coded categories and types, measurements, and specimen ident
       how that was calibrated (a ruler in the image, a fixed camera). Sizes are computed
       from the geometry and that calibration, never stored.
 
-### 8. Shapes kept as their parameters (parked)
+### 8. Turned shapes, and shapes kept as their parameters
 
-Found 2026-12-30, measuring IDC's 2024 Connectathon objects; parked with the feature
-freeze, to be taken up later. model.md stores an ellipse as a 129-point polygon (circles
-too), so every reader can draw it. For files made of ellipses that costs a lot:
+Found 2026-12-30, measuring IDC's 2024 Connectathon objects, and parked with the feature
+freeze; the `angle` hint taken up the same day, after 0.1.7. model.md stores an ellipse
+as a 129-point polygon (circles too), so every reader can draw it. For files made of ellipses that costs a lot:
 
 | TCGA-AF-2687, 335,628 ellipses | Size |
 |---|---|
@@ -467,13 +467,25 @@ And IDC's turned ellipses aren't exact in their floats (the minor axis 1e-4 px o
 perpendicular or center): the model's perfect ellipse can't keep that, so they don't write
 back byte for byte.
 
-- [ ] **Ellipses (and circles) as center and axes** in the model, the polygon worked out by
-      readers that want one: a 1.1-style addition (for example a `shape` object with
-      `center`, `axes` and `rotation`, beside a polygon kept for 1.0 readers, or in place
-      of it in a new version). Decide how 1.0 readers still draw it, and what the geometry
-      operations do with it (they need the polygon).
-- [ ] **A compact form for large documents** (columnar coordinates, properties shared by a
-      group's features), if JSON's per-feature cost matters once ellipses are fixed.
+- [ ] **Turned ellipses, rectangles and squares as an `angle` hint** (spec 1.1, taken up
+      2026-12-30): the polygon kept, so 1.0 readers draw it as before, and the angle
+      telling editors and writers what was drawn, so a shape goes back to its format as
+      close to how it came as the format allows (model.md, "Shape hints").
+  - [x] The spec: model.md, `schema/wsiannotations-1.1.schema.json`, `validate.py`'s check.
+  - [ ] The library: the hint read, checked and written; documents written as 1.1;
+        `spec_version` 1.1; the spec tagged `spec-1.1` with the release.
+  - [ ] HistomicsTK: `rotation` read as the angle; turned ellipses and rectangles written
+        with it.
+  - [ ] DICOM: a turned `ELLIPSE` or `RECTANGLE` read with the angle; written from it.
+        The source's points kept (`dicom` format properties) and written back while the
+        ring still fits them, so IDC's inexact floats come back byte for byte.
+- [x] **Ellipses as center and axes alone, without the polygon:** not taken (2026-12-30).
+      It would break GeoJSON (RFC 7946 has no ellipse and forbids new types) and every 1.0
+      reader, and the size only matters for files of hundreds of thousands of detected
+      nuclei. No one draws those by hand, a cell is better marked as a point, and DICOM is
+      their compact form.
+- [ ] **A compact form for large documents** (parked): columnar coordinates, properties
+      shared by a group's features, if JSON's per-feature cost ever matters.
 
 ## Waiting on the maintainer
 

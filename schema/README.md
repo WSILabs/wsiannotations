@@ -2,7 +2,9 @@
 
 [`wsiannotations-1.0.schema.json`](wsiannotations-1.0.schema.json) (`wsi-annotations-1.0.schema.json`
 until 2026-12-25, the same schema) is the
-[canonical model](../model.md) as a JSON Schema (draft 2020-12): **a document as writers
+[canonical model](../model.md) as a JSON Schema, and
+[`wsiannotations-1.1.schema.json`](wsiannotations-1.1.schema.json) is 1.1, which adds the
+`angle` hint (draft 2020-12): **a document as writers
 write it.** Readers accept more than this (open rings, numeric ids, `"#rrggbb"` or packed
 ARGB feature colors, a bare array of features, files with no `wsiAnnotations` block), as
 model.md describes; that leniency is reader behavior, not part of a valid document.
@@ -15,6 +17,9 @@ python schema/validate.py FILE [FILE...]  # just these documents
 It needs the `jsonschema` package (`pip install jsonschema`).
 
 ## What a valid 1.0 document is
+
+(A valid 1.1 document is the same, with `"1.1"` and an optional `angle`: a number from
+-180 to 180, never 0.)
 
 - `wsiAnnotations.version` is `"1.0"`, and `layers` is present (it may be empty).
 - Ids are strings. Every color (layers', classes', features') is `"#rrggbb"`. A feature's
@@ -38,7 +43,7 @@ JSON Schema can't compare values across a document, so `validate.py` checks the 
 |-------|--------|
 | Layer ids, feature ids (across all layers) and class names are unique | error |
 | Every ring is closed: its last position repeats the first | error |
-| Shape hints (`radius`, `shape`) fit their geometry, by model.md's rules | warning: a reader will ignore the hint |
+| Shape hints (`radius`, `shape`, and in 1.1 `angle`) fit their geometry, by model.md's rules | warning: a reader will ignore the hint |
 | `unclosed` names only rings the polygon has | warning: a reader will ignore those numbers |
 | A class with a `code` has a `category` | warning: DICOM's writer uses a local one |
 
@@ -46,7 +51,8 @@ JSON Schema can't compare values across a document, so `validate.py` checks the 
 
 One schema per spec version, named `wsiannotations-<major>.<minor>.schema.json`.
 `validate.py` picks the schema by the document's `wsiAnnotations.version`, so a 1.1
-document is checked against the 1.1 schema once it exists. A minor version only adds
+document is checked against the 1.1 schema, and `angle` in a 1.0 document is an unknown
+property, not checked. A minor version only adds
 optional keys and values, so it starts as a copy of the previous schema.
 
 ## Tests
@@ -57,11 +63,15 @@ optional keys and values, so it starts as a copy of the previous schema.
     but the list doesn't have, and unknown properties of every JSON type.
   - `minimal.json`: the smallest valid document.
   - `hint-does-not-fit.json`: valid, with the warning named in its `_expectWarning`.
+  - `turned-shapes.json` (1.1): turned ellipses, a rectangle, a square, and a rectangle
+    half a turn round, all fitting their `angle`; `angle-does-not-fit.json` one that
+    doesn't, with its warning; `angle-in-1.0-is-unknown.json` an angle in a 1.0 document,
+    kept and not checked.
 - [`tests/invalid/`](tests/invalid/) must fail, each with the error named in its top-level
   `_expect`, so a file can't pass by failing for some other reason. Each breaks one rule:
   a missing or wrong version, a numeric id, an open or short ring, a 3D position, a
   one-position line, `GeometryCollection`, null geometry, wrong color forms, a bare
-  feature array, out-of-range values, an unknown hint, and duplicate ids and names.
+  feature array, out-of-range values (an `angle` of 380 among them), an unknown hint, and duplicate ids and names.
 
 ## Vendor output schemas
 
