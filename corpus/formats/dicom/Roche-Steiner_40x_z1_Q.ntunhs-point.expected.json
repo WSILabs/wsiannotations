@@ -1,0 +1,114 @@
+{
+  "wsiAnnotations": {
+    "version": "1.0"
+  },
+  "classes": [
+    {
+      "name": "Nucleus",
+      "category": {
+        "scheme": "SCT",
+        "value": "2681000",
+        "meaning": "Anatomical Stucture"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "98790000",
+        "meaning": "Nucleus"
+      }
+    }
+  ],
+  "dicom": {
+    "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
+    "SOPInstanceUID": "2.16.886.111.100513.6826.202403191631896",
+    "StudyInstanceUID": "2.16.840.1.113995.3.110.3.0.10118.2000002.278819.649182",
+    "SeriesInstanceUID": "2.16.886.111.100513.6826.202403191509",
+    "Modality": "ANN",
+    "Manufacturer": "CyLab NTUNHS",
+    "ManufacturerModelName": "CyLab NTUNHS",
+    "SoftwareVersions": "1",
+    "SeriesNumber": "1",
+    "InstanceNumber": "2",
+    "ContentLabel": "SM_ANN",
+    "ContentDescription": "SM_ANN",
+    "ContentDate": "20181003",
+    "ContentTime": "141016.791188",
+    "AnnotationCoordinateType": "2D",
+    "PixelOriginInterpretation": "VOLUME",
+    "PatientName": "Diagnostics^Roche^Tissue",
+    "PatientID": "0010",
+    "StudyID": "Steiner_40x_z1_Q",
+    "ReferencedSeriesSequence": [
+      {
+        "ReferencedInstanceSequence": [
+          {
+            "ReferencedSOPClassUID": "1.2.840.10008.5.1.4.1.1.77.1.6",
+            "ReferencedSOPInstanceUID": "2.16.840.1.113995.3.110.3.0.10118.2000002.862753.6"
+          }
+        ],
+        "SeriesInstanceUID": "2.16.840.1.113995.3.110.3.0.10118.2000002.862753"
+      }
+    ],
+    "ReferencedImageSequence": [
+      {
+        "ReferencedSOPClassUID": "1.2.840.10008.5.1.4.1.1.77.1.6",
+        "ReferencedSOPInstanceUID": "2.16.840.1.113995.3.110.3.0.10118.2000002.862753.6"
+      }
+    ],
+    "specimen": {
+      "00200060": {
+        "vr": "CS",
+        "Value": [
+          "R"
+        ]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "dicom_1",
+      "name": "tumor",
+      "color": "#ffff00",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
+      "dicom": {
+        "group": {
+          "AnnotationGroupNumber": 1,
+          "AlgorithmFamilyCodeSequence": [],
+          "0066,0030": [],
+          "AnnotationGroupUID": "2.25.114374900112750469872241075842855539572",
+          "AnnotationGroupLabel": "tumor",
+          "NumberOfAnnotations": 1,
+          "AnnotationAppliesToAllOpticalPaths": "YES",
+          "GraphicType": "POINT"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "dicom_1_1",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                14163.6,
+                13487.2
+              ]
+            },
+            "properties": {
+              "classification": {
+                "name": "Nucleus"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

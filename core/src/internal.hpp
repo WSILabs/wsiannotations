@@ -44,6 +44,11 @@ bool dsaColor(const std::string& s, Rgb* rgb, double* alpha);
 std::string shortestNumber(double v);
 std::string plainDecimal(double v);
 
+// The shortest decimal that reads back as x, as a double (20.4 for 20.3999996f): the nearest
+// of those, and on an exact tie the even one. By yyjson, not printf: msvcrt.dll's printf (old
+// MinGW runtimes) rounds exact ties away from zero.
+double shortestFloat(float x);
+
 // A polygon with holes as one open ring, each hole joined to the outline by a cut walked in
 // and back out (COCO's polygons have no holes). Fills the same under even-odd and nonzero.
 geometry::Ring keyhole(const geometry::Polygon& poly);

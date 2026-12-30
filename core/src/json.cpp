@@ -1574,6 +1574,17 @@ std::string plainDecimal(double v) {
     return fixedForm(decimal(v));
 }
 
+double shortestFloat(float x) {
+    if (!std::isfinite(x)) return double(x);
+    yyjson_mut_val val;
+    yyjson_mut_set_float(&val, x);
+    char buf[40];
+    char* end = yyjson_mut_write_number(&val, buf);
+    if (!end) return double(x);
+    *end = 0;
+    return cStrtod(buf, nullptr);
+}
+
 std::string shortestNumber(double v) {
     if (!std::isfinite(v)) return nonFinite(v);
     const Decimal d = decimal(v);

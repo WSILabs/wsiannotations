@@ -476,9 +476,10 @@ tick them off here.
 - [x] **DICOM annotations from other tools:** the 2025 WG-26 Pathology Connectathon's set is
       on NEMA's FTP server under CC BY 4.0 (found 2026-12-29). Its 35 `ANN` objects, from
       5 writers, all read once ALOVAS's point-counted index lists were (`index-unit`); three
-      are in `corpus/formats/dicom/`. Still to look at: the 2024 objects
-      (`WG26Connectathon2024/annotations-only/`: AIRAMatrix, Emory, Gestalt, Google,
-      identify.bio, IDC, NTUNHS, Pramana, Techcyte), whose terms we haven't seen.
+      are in `corpus/formats/dicom/`. The 2024 set, also CC BY 4.0 (looked at 2026-12-30):
+      everything reads but Pramana's two `3D` objects (parked with the feature freeze);
+      NTUNHS's five and Emory's one are in the corpus. IDC's 2.5 GiB of JSON found the
+      bindings' 2 GiB copy limit (fixed in 0.1.7).
 - [x] **The project's license:** PolyForm Noncommercial 1.0.0, with commercial licenses
       from Toby C. Cornish (decided 2026-12-07, for every WSILabs repository:
       [LICENSING.md](https://github.com/WSILabs/.github/blob/main/LICENSING.md)). From
