@@ -59,6 +59,11 @@ struct WriteOptions {
 // Writes a valid spec 1.0 document (schema/wsiannotations-1.0.schema.json).
 std::string writeJson(const Document& doc, const WriteOptions& options = {});
 
+// writeJson's text in a NUL-terminated buffer from malloc, *size its length without the NUL:
+// for a caller that hands the text on rather than copying it (the C API). Free it with
+// std::free.
+char* writeJsonBuffer(const Document& doc, const WriteOptions& options, size_t* size);
+
 // One geometry as a GeoJSON geometry object, and back. readGeometry throws ReadError for
 // anything the model wouldn't load (a GeometryCollection, too few positions, ...); unlike a
 // feature's geometry, an empty Multi* (an empty result) is allowed.

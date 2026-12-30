@@ -1379,7 +1379,8 @@ public:
         return o;
     }
 
-    yyjson_mut_val* layer(const Layer& l) {
+    // withFeatures false leaves its last key, "features", out (StreamWriter writes it).
+    yyjson_mut_val* layer(const Layer& l, bool withFeatures = true) {
         yyjson_mut_val* o = yyjson_mut_obj(doc());
         add(o, "id", text(l.id));
         add(o, "name", text(l.name));
@@ -1406,6 +1407,7 @@ public:
             add(o, "provenance", po);
         }
         addExtras(o, l.extra);
+        if (!withFeatures) return o;
         yyjson_mut_val* fc = yyjson_mut_obj(doc());
         add(fc, "type", yyjson_mut_str(doc(), "FeatureCollection"));
         yyjson_mut_val* arr = yyjson_mut_arr(doc());
@@ -1415,7 +1417,8 @@ public:
         return o;
     }
 
-    yyjson_mut_val* document(const Document& d) {
+    // withLayers false leaves its last key, "layers", out (StreamWriter writes it).
+    yyjson_mut_val* document(const Document& d, bool withLayers = true) {
         yyjson_mut_val* root = yyjson_mut_obj(doc());
         yyjson_mut_val* block = yyjson_mut_obj(doc());
         add(block, "version", yyjson_mut_str(doc(), kSpecVersion));
@@ -1460,18 +1463,25 @@ public:
             add(root, "classes", arr);
         }
         addExtras(root, d.extra);
+        if (!withLayers) return root;
         yyjson_mut_val* layers = yyjson_mut_arr(doc());
         for (const Layer& l : d.layers) yyjson_mut_arr_append(layers, layer(l));
         add(root, "layers", layers);
         return root;
     }
 
-    std::string write(yyjson_mut_val* root, bool pretty) {
+    // The text from malloc (yyjson's default allocator), NUL-terminated.
+    char* writeBuffer(yyjson_mut_val* root, bool pretty, size_t* len) {
         yyjson_mut_doc_set_root(doc(), root);
-        size_t len = 0;
         yyjson_write_err err{};
-        char* s = yyjson_mut_write_opts(doc(), pretty ? YYJSON_WRITE_PRETTY_TWO_SPACES : 0, nullptr, &len, &err);
+        char* s = yyjson_mut_write_opts(doc(), pretty ? YYJSON_WRITE_PRETTY_TWO_SPACES : 0, nullptr, len, &err);
         if (!s) throw std::runtime_error(std::string("writing JSON failed: ") + err.msg);
+        return s;
+    }
+
+    std::string write(yyjson_mut_val* root, bool pretty) {
+        size_t len = 0;
+        char* s = writeBuffer(root, pretty, &len);
         std::string out(s, len);
         std::free(s);
         return out;
@@ -1479,6 +1489,233 @@ public:
 
 private:
     MutDocPtr doc_;
+};
+
+// Compact JSON written as it goes, not built as a yyjson tree first: the tree took most of
+// the time and memory for large documents (a node per coordinate). The same bytes as
+// Writer's: numbers, strings and the kept JSON (properties, extras) are written by yyjson,
+// and the small parts (the document's head, classes, each layer's head) by Writer itself;
+// a layer's features are its last key, and the layers the document's. Anything unusual (a
+// number that isn't finite, text that isn't JSON) throws Fallback, and Writer writes the
+// whole document instead, so it fails as it would have.
+class StreamWriter {
+public:
+    struct Fallback {};
+
+    StreamWriter() : alc_(yyjson_alc_dyn_new()) {
+        if (!alc_) throw std::bad_alloc();
+    }
+    ~StreamWriter() {
+        std::free(p_);
+        yyjson_alc_dyn_free(alc_);
+    }
+    StreamWriter(const StreamWriter&) = delete;
+    StreamWriter& operator=(const StreamWriter&) = delete;
+
+    char* write(const Document& d, size_t* size) {
+        reserve(estimate(d));
+        Writer w;
+        head(w.document(d, false));
+        put(",\"layers\":[");
+        for (size_t i = 0; i < d.layers.size(); ++i) {
+            if (i) put(',');
+            const Layer& l = d.layers[i];
+            head(w.layer(l, false));
+            put(",\"features\":{\"type\":\"FeatureCollection\",\"features\":[");
+            for (size_t k = 0; k < l.features.size(); ++k) {
+                if (k) put(',');
+                feature(l.features[k]);
+            }
+            put("]}}");
+        }
+        put("]}");
+        put('\0');
+        *size = n_ - 1;
+        char* out = p_;
+        p_ = nullptr;
+        return out;
+    }
+
+private:
+    char* p_ = nullptr;
+    size_t n_ = 0, cap_ = 0;
+    yyjson_alc* alc_;
+
+    void reserve(size_t c) {
+        if (c <= cap_) return;
+        char* q = static_cast<char*>(std::realloc(p_, c));
+        if (!q) throw std::bad_alloc();
+        p_ = q;
+        cap_ = c;
+    }
+    void need(size_t k) {
+        if (n_ + k > cap_) reserve(std::max(cap_ + cap_ / 2, n_ + k + 65536));
+    }
+    void put(char c) {
+        need(1);
+        p_[n_++] = c;
+    }
+    void put(std::string_view s) {
+        need(s.size());
+        std::memcpy(p_ + n_, s.data(), s.size());
+        n_ += s.size();
+    }
+
+    // About the text's size, so it's rarely moved as it grows.
+    static size_t estimate(const Document& d) {
+        size_t n = 4096;
+        for (const Layer& l : d.layers)
+            for (const Feature& f : l.features) {
+                n += 64 + f.id.size() + f.properties.size();
+                for (const Extra& e : f.extra) n += e.key.size() + e.json.size() + 4;
+                for (const auto& part : f.geometry.parts)
+                    for (const auto& ring : part) n += 4 + ring.size() * 24;
+            }
+        return n;
+    }
+
+    // An object Writer made, open: its text without the closing brace, for keys to follow.
+    void head(yyjson_mut_val* o) {
+        size_t len = 0;
+        yyjson_write_err err{};
+        char* s = yyjson_mut_val_write_opts(o, 0, nullptr, &len, &err);
+        if (!s) throw Fallback{};
+        put(std::string_view(s, len - 1));  // never empty: a document has wsiAnnotations, a layer its id
+        std::free(s);
+    }
+
+    // As Writer::num: integral values as integers.
+    void number(double v) {
+        yyjson_mut_val val;
+        if (std::floor(v) == v && std::abs(v) < 9007199254740992.0) {
+            yyjson_mut_set_sint(&val, int64_t(v));
+        } else {
+            if (!std::isfinite(v)) throw Fallback{};
+            yyjson_mut_set_real(&val, v);
+        }
+        need(40);
+        char* end = yyjson_mut_write_number(&val, p_ + n_);
+        if (!end) throw Fallback{};
+        n_ = size_t(end - p_);
+    }
+
+    void string(std::string_view s) {
+        bool plain = true;  // nothing yyjson would escape or check
+        for (const char ch : s) {
+            const unsigned char c = static_cast<unsigned char>(ch);
+            if (c < 0x20 || c >= 0x7F || c == '"' || c == '\\') {
+                plain = false;
+                break;
+            }
+        }
+        if (plain) {
+            need(s.size() + 2);
+            p_[n_++] = '"';
+            std::memcpy(p_ + n_, s.data(), s.size());
+            n_ += s.size();
+            p_[n_++] = '"';
+            return;
+        }
+        yyjson_mut_val val;
+        yyjson_mut_set_strn(&val, s.data(), s.size());
+        size_t len = 0;
+        char* out = yyjson_mut_val_write_opts(&val, 0, alc_, &len, nullptr);
+        if (!out) throw Fallback{};
+        put(std::string_view(out, len));
+        alc_->free(alc_->ctx, out);
+    }
+
+    // Kept JSON (properties, an extra's value), as Writer::parsed writes it.
+    void json(const std::string& text) {
+        if (text == "{}") {
+            put("{}");
+            return;
+        }
+        yyjson_doc* d = yyjson_read_opts(const_cast<char*>(text.data()), text.size(), YYJSON_READ_ALLOW_BOM, alc_, nullptr);
+        if (!d) throw Fallback{};
+        size_t len = 0;
+        char* out = yyjson_write_opts(d, 0, alc_, &len, nullptr);
+        yyjson_doc_free(d);
+        if (!out) throw Fallback{};
+        put(std::string_view(out, len));
+        alc_->free(alc_->ctx, out);
+    }
+
+    void position(const geometry::Point& p) {
+        put('[');
+        number(p.x);
+        put(',');
+        number(p.y);
+        put(']');
+    }
+    void positions(const std::vector<geometry::Point>& pts) {
+        put('[');
+        for (size_t i = 0; i < pts.size(); ++i) {
+            if (i) put(',');
+            position(pts[i]);
+        }
+        put(']');
+    }
+    void rings(const std::vector<std::vector<geometry::Point>>& rs) {
+        put('[');
+        for (size_t i = 0; i < rs.size(); ++i) {
+            if (i) put(',');
+            positions(rs[i]);
+        }
+        put(']');
+    }
+
+    void geometry(const Geometry& g) {
+        put("{\"type\":");
+        string(typeName(g.type));
+        put(",\"coordinates\":");
+        switch (g.type) {
+        case GeometryType::Point: position(g.parts.at(0).at(0).at(0)); break;
+        case GeometryType::LineString: positions(g.parts.at(0).at(0)); break;
+        case GeometryType::Polygon: rings(g.parts.at(0)); break;
+        case GeometryType::MultiPoint:
+            put('[');
+            for (size_t i = 0; i < g.parts.size(); ++i) {
+                if (i) put(',');
+                position(g.parts[i].at(0).at(0));
+            }
+            put(']');
+            break;
+        case GeometryType::MultiLineString:
+            put('[');
+            for (size_t i = 0; i < g.parts.size(); ++i) {
+                if (i) put(',');
+                positions(g.parts[i].at(0));
+            }
+            put(']');
+            break;
+        case GeometryType::MultiPolygon:
+            put('[');
+            for (size_t i = 0; i < g.parts.size(); ++i) {
+                if (i) put(',');
+                rings(g.parts[i]);
+            }
+            put(']');
+            break;
+        }
+        put('}');
+    }
+
+    void feature(const Feature& f) {
+        put("{\"type\":\"Feature\",\"id\":");
+        string(f.id);
+        put(",\"geometry\":");
+        geometry(f.geometry);
+        put(",\"properties\":");
+        json(f.properties);
+        for (const Extra& e : f.extra) {
+            put(',');
+            string(e.key);
+            put(':');
+            json(e.json);
+        }
+        put('}');
+    }
 };
 
 }  // namespace
@@ -1666,9 +1903,30 @@ Geometry Geometry::fromMultiPolygon(const geometry::MultiPolygon& mp) {
 
 ReadResult readJson(std::string_view text, const ReadOptions& options) { return Reader(options).read(text); }
 
+char* writeJsonBuffer(const Document& doc, const WriteOptions& options, size_t* size) {
+    size_t len = 0;
+    char* out = nullptr;
+    if (!options.pretty) {
+        try {
+            out = StreamWriter().write(doc, &len);
+        } catch (const StreamWriter::Fallback&) {
+            out = nullptr;
+        }
+    }
+    if (!out) {
+        Writer w;
+        out = w.writeBuffer(w.document(doc), options.pretty, &len);
+    }
+    if (size) *size = len;
+    return out;
+}
+
 std::string writeJson(const Document& doc, const WriteOptions& options) {
-    Writer w;
-    return w.write(w.document(doc), options.pretty);
+    size_t len = 0;
+    char* s = writeJsonBuffer(doc, options, &len);
+    std::string out(s, len);
+    std::free(s);
+    return out;
 }
 
 Geometry readGeometry(std::string_view text) {

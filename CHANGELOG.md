@@ -43,6 +43,16 @@ twice the size. Those decimals, and an ellipse's axes worked back from its ring 
 points for one Connectathon slide write back at 3.8 MiB, not 6.4, and its rectangles at
 11.5 MiB, the original's size, not 21.8.
 
+**Canonical JSON is written faster, with less memory.** Compact JSON was built as a yyjson
+tree first, a node for every coordinate, and then copied four times on its way out: into a
+`std::string`, into the C API's buffer, into Python's `bytes` and into its `str`. It's now
+written as it goes, the same bytes (pretty JSON is still built as a tree), handed over by
+the C API as written, and decoded by Python where it lies. IDC's 335,628 points for one
+Connectathon slide: `to_json` in 0.39 s, not 0.64 (Windows, release build), and 2 to 2.8
+times as fast on Linux. Its 508,000 ellipses, 2.5 GiB of JSON: 18.6 s, not 23.2, and two
+fewer copies of 2.5 GiB in memory; most of what's left is writing 131 million 17-digit
+numbers.
+
 ## 0.1.6 (2026-12-26)
 
 **Geometry: no more slivers crossing themselves** (#83). Where an offset or a boolean leaves a
