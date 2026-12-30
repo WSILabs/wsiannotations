@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 CORPUS = Path(__file__).resolve().parent.parent
-SPEC_VERSION = "1.0"
+SPEC_VERSION = "1.1"
 ELLIPSE_SEGMENTS = 128
 DIGITS = 6  # coordinates are rounded to 1e-6 px, well inside the comparison tolerances
 
@@ -434,6 +434,13 @@ def dsa_color(text):
     return rgb, (min(1.0, max(0.0, v[3])) if len(v) == 4 else 1.0)
 
 
+def angle_degrees(rotation):
+    """The angle hint (1.1) for a shape turned `rotation` radians: degrees, wrapped to
+    -180..180, the conversion's noise rounded off; 0 for none."""
+    d = round(math.remainder(math.degrees(rotation), 360) * 1e9) / 1e9
+    return int(d) if d == int(d) else d
+
+
 def rotated(ring, cx, cy, rotation):
     """large_image's rotation about the center, in pixel coordinates (y down)."""
     if rotation == 0:
@@ -478,13 +485,19 @@ def read_histomicstk(path, slide):
                 x0, x1, y0, y1 = center[0] - w / 2, center[0] + w / 2, center[1] - h / 2, center[1] + h / 2
                 geom = ("Polygon", [rotated([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], center[0], center[1],
                                             rotation)])
-                if rotation == 0 and w == h and t == "rectangle":
+                angle = angle_degrees(rotation)
+                if (rotation == 0 or angle != 0) and w == h and t == "rectangle":
                     props["shape"] = "square"
+                if angle != 0:
+                    props["angle"] = angle
             elif t == "ellipse" and e.get("width", -1) > 0 and e.get("height", -1) > 0:
                 ring = ellipse_ring(center[0], center[1], e["width"] / 2, e["height"] / 2)
                 geom = ("Polygon", [rotated(ring, center[0], center[1], rotation)])
-                if rotation == 0:
+                angle = angle_degrees(rotation)
+                if rotation == 0 or angle != 0:
                     props["shape"] = "ellipse"
+                if angle != 0:
+                    props["angle"] = angle
             elif t == "polyline" and e.get("points"):
                 pts = [p[:2] for p in e["points"]]
                 ring = closed(pts)

@@ -25,7 +25,7 @@ double areaOf(const wsiannotations_geometry* g, const wsiannotations_units* u = 
 }  // namespace
 
 TEST_CASE("C API: versions") {
-    CHECK(std::string(wsiannotations_spec_version()) == "1.0");
+    CHECK(std::string(wsiannotations_spec_version()) == "1.1");
     CHECK(std::strlen(wsiannotations_version()) > 0);
 }
 

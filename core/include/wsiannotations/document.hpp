@@ -13,7 +13,7 @@
 
 namespace wsiannotations {
 
-inline constexpr const char* kSpecVersion = "1.0";
+inline constexpr const char* kSpecVersion = "1.1";
 
 struct Rgb {
     uint8_t r = 0, g = 0, b = 0;
@@ -108,7 +108,7 @@ struct Slide {
 };
 
 struct Document {
-    std::string version = kSpecVersion;       // the version the file said it follows
+    std::string version = "1.0";              // the version the file said it follows (none: 1.0)
     std::vector<Extra> wsiAnnotationsExtra;   // other keys in the wsiAnnotations block
     std::optional<Slide> slide;
     std::vector<Class> classes;

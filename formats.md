@@ -10,6 +10,12 @@ nothing (the corpus's `drops.json` files say so), and reads the same, but for wh
 recompute (Aperio's stored Length and Area). Readers map everything a format has into the model, putting anything without a
 canonical meaning in `properties`.
 
+**Shape hints are used only where they fit** (model.md, "Shape hints"): an ellipse hint
+whose ring is no longer the model's axis-aligned ellipse, or an `angle` (1.1) its ring
+doesn't fit, is ignored, and the shape written as the polygon it is. A turned ellipse,
+rectangle or square goes out turned to HistomicsTK; formats with no turned shapes (Aperio,
+NDPA, ASAP, and DICOM for now) write it as a polygon and report the `shape hint`.
+
 Status: the formats documented here (Aperio XML, NDPA) come from their specs. Plain
 GeoJSON, QuPath and wsi-viewer come from what openscope and wsi-viewer read and write.
 The rest are still to research. Every row is to be confirmed against corpus files.
@@ -297,7 +303,7 @@ implements and the corpus's expected JSON follows.
 - **Measurements:** Type 4 ruler, exactly 2 points. Multi-segment measurements are written
   as polylines.
 - **Ellipses:** Type 2 with the bounding box's two corners. Ellipse and circle hints map
-  straight onto it, and readers make the 128-segment ring.
+  straight onto it, and readers make the 128-segment ring. A turned ellipse is freehand.
 - **Rectangles:** Type 1 polygon with 4 corners (rectangle and square map onto it).
 - **Text:** region `Text`; layer `Name` and attributes. Region `<Attributes>` are
   name/value strings: canonical properties that are strings can go there.
@@ -545,9 +551,10 @@ The schema is large_image's (`girder_annotation/.../models/annotation.py`,
   - `rectangle`, `rectanglegrid` (its outline): the four corners turned by `rotation`
     (radians, default 0) about the center, as large_image turns them: in pixel coordinates,
     so a positive rotation turns +x toward +y (clockwise on screen, though the schema says
-    counterclockwise). Unrotated and square, the square hint.
+    counterclockwise). Square, the square hint; turned, the `angle` hint (1.1): the
+    rotation in degrees, wrapped to -180 to 180.
   - `ellipse`: `width` and `height` are the full axes. The model's 128-segment ring, turned
-    by `rotation`; unrotated, the ellipse hint.
+    by `rotation`, with the ellipse hint, and when turned the `angle` hint.
   - `circle`: the model's circle, with the `radius` hint.
   - `arrow`: a line with `"type": "arrow"`; DSA's first point is the head, so it's reversed.
   - `heatmap`, `griddata`, `image`, `pixelmap` aren't shapes: kept in the layer's
@@ -576,7 +583,8 @@ The schema is large_image's (`girder_annotation/.../models/annotation.py`,
   rotation make the same ring, or a polyline or arrow of the same kind, with new points.
   Otherwise from the geometry: a point; an arrow (2 points, head first) for
   `"type": "arrow"`; an open polyline; a circle for the `radius` hint, an ellipse for the
-  ellipse hint, a rectangle for an axis-aligned 4-corner ring, and otherwise a closed
+  ellipse hint, a turned ellipse, rectangle or square for an `angle` hint that fits (the
+  angle as its rotation, in radians), a rectangle for an axis-aligned 4-corner ring, and otherwise a closed
   polyline with its `holes`. A Multi* feature is an element per part (reported).
   Elements the reader didn't draw (heatmaps, …) go first, as it found them.
 - **Properties:** `name` as `label.value` (a text element's own text stays its name);
@@ -842,7 +850,7 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
 - **Groups:** one per layer, class and graphic type, in order: a point `POINT`, a line
   `POLYLINE`, a polygon `ELLIPSE` (ellipse or circle hint, or a turned ellipse the reader
   made), `RECTANGLE` (an axis-aligned 4-corner ring, or one from a `RECTANGLE` group), else
-  `POLYGON`; a Multi* feature an annotation per part. Labeled by the layer's name (by the
+  `POLYGON` (a turned ellipse or rectangle from elsewhere, for now, reported); a Multi* feature an annotation per part. Labeled by the layer's name (by the
   class when a layer has several), colored by the class's color or the layer's (CIELab).
   Codes: the class's category, code and modifiers, with their versions and equivalents
   (model.md, "Codes"); for what the class doesn't have, the local category "Annotation"

@@ -472,9 +472,10 @@ back byte for byte.
       telling editors and writers what was drawn, so a shape goes back to its format as
       close to how it came as the format allows (model.md, "Shape hints").
   - [x] The spec: model.md, `schema/wsiannotations-1.1.schema.json`, `validate.py`'s check.
-  - [ ] The library: the hint read, checked and written; documents written as 1.1;
-        `spec_version` 1.1; the spec tagged `spec-1.1` with the release.
-  - [ ] HistomicsTK: `rotation` read as the angle; turned ellipses and rectangles written
+  - [x] The library: the hint read, checked and written; documents written as 1.1;
+        `spec_version` 1.1; writers use shape hints only where they fit. (The spec is
+        tagged `spec-1.1` with the release.)
+  - [x] HistomicsTK: `rotation` read as the angle; turned ellipses and rectangles written
         with it.
   - [ ] DICOM: a turned `ELLIPSE` or `RECTANGLE` read with the angle; written from it.
         The source's points kept (`dicom` format properties) and written back while the

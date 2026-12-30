@@ -31,7 +31,7 @@ import (
 )
 
 // Version is the library's version, such as "0.1.2"; SpecVersion the spec version documents
-// are written in, such as "1.0".
+// are written in, such as "1.1".
 func Version() string     { return C.GoString(C.wsiannotations_version()) }
 func SpecVersion() string { return C.GoString(C.wsiannotations_spec_version()) }
 

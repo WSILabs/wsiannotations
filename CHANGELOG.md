@@ -11,8 +11,19 @@ as in 1.0, and says how far it's turned (`angle`, degrees, clockwise on screen),
 editors keep it the shape it is and HistomicsTK and DICOM can get their turned shapes back
 (model.md, "Shape hints"). A 1.0 reader keeps the key and draws the ring as before.
 `schema/wsiannotations-1.1.schema.json` is the 1.1 schema, and `validate.py` checks that an
-angle fits its ring. The library still reads `angle` as an unknown property and writes
-1.0; it learns the hint in the PRs that follow.
+angle fits its ring.
+
+**The library writes 1.1, and knows the hint.** Documents are written as version 1.1
+(`spec_version` is `"1.1"`; a file without a version block still reads as 1.0). Readers
+repair an angle outside -180 to 180 by whole turns and leave out one of no turn.
+HistomicsTK's turned ellipses, rectangles and squares read with the hint (their rotation in
+degrees) and are written turned from it, wherever they came from. Formats with no turned
+shapes (Aperio, NDPA, ASAP, and DICOM until its PR) write them as polygons and report it.
+
+**Writers use a shape hint only where it fits.** An ellipse hint on a ring that isn't the
+model's axis-aligned ellipse (a turned one, or one edited since) was written to Aperio,
+NDPA, HistomicsTK and DICOM as the ellipse in the ring's bounding box; it's now written as
+the polygon it is, as model.md says readers treat a hint that doesn't fit.
 
 ## 0.1.7 (2026-12-30)
 
