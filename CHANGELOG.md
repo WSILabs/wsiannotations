@@ -4,6 +4,16 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.8 (unreleased)
+
+**Spec 1.1: the `angle` hint.** A turned ellipse, rectangle or square keeps its polygon,
+as in 1.0, and says how far it's turned (`angle`, degrees, clockwise on screen), so
+editors keep it the shape it is and HistomicsTK and DICOM can get their turned shapes back
+(model.md, "Shape hints"). A 1.0 reader keeps the key and draws the ring as before.
+`schema/wsiannotations-1.1.schema.json` is the 1.1 schema, and `validate.py` checks that an
+angle fits its ring. The library still reads `angle` as an unknown property and writes
+1.0; it learns the hint in the PRs that follow.
+
 ## 0.1.7 (2026-12-30)
 
 **DICOM: index lists that count points are read.** In a group of several polylines or

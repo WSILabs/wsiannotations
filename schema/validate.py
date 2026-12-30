@@ -9,7 +9,7 @@ Errors (the document is invalid):
   - a ring that isn't closed (its last position must repeat the first).
 
 Warnings (valid, but a reader will ignore something, or a writer fill something in):
-  - a shape hint (radius, shape) that doesn't fit its geometry (model.md, "Shape hints");
+  - a shape hint (radius, shape, angle) that doesn't fit its geometry (model.md, "Shape hints");
   - an unclosed hint naming a ring the polygon doesn't have;
   - a class with a code but no category: DICOM needs both, so its writer uses a local
     category (model.md, "Codes").
@@ -128,7 +128,7 @@ def semantic_errors(doc):
     return errors
 
 
-def hint_warnings(doc):
+def hint_warnings(doc, version):
     warnings = []
     for path, f in features(doc):
         props = f.get("properties") or {}
@@ -138,7 +138,9 @@ def hint_warnings(doc):
             bad = [i for i in props["unclosed"] if not 0 <= i < n]
             if bad:
                 warnings.append(f"{path}: unclosed hint doesn't fit: rings {bad} of {n}")
-        hints = [h for h in ("radius", "shape") if h in props]
+        # angle is a 1.1 hint: in a 1.0 document it's an unknown property, kept as is.
+        props = {k: v for k, v in props.items() if k != "angle" or version != "1.0"}
+        hints = [h for h in ("radius", "shape", "angle") if h in props]
         if not hints:
             continue
         problem = hint_problem(f.get("geometry") or {}, props)
@@ -167,6 +169,8 @@ def hint_problem(geometry, props):
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     n = len(ring)
     shape = props.get("shape")
+    if props.get("angle"):
+        return turned_problem(ring, shape, "radius" in props, math.radians(props["angle"]), (cx, cy), tol)
     if shape == "ellipse":
         if n != 129:
             return f"{n} positions, not 129"
@@ -197,6 +201,38 @@ def hint_problem(geometry, props):
     return None
 
 
+def turned_problem(ring, shape, circle, theta, center, tol):
+    """The angle hint (1.1): a turned ellipse, rectangle or square (model.md, "Shape hints")."""
+    u, v = (math.cos(theta), math.sin(theta)), (-math.sin(theta), math.cos(theta))
+    dot = lambda p, q: p[0] * q[0] + p[1] * q[1]
+    n = len(ring)
+    if circle or shape == "spline":
+        return "angle on a circle or a spline"
+    if shape == "ellipse":
+        if n != 129:
+            return f"{n} positions, not 129"
+        for k, axis in ((0, u), (32, v)):
+            d = (ring[k][0] - center[0], ring[k][1] - center[1])
+            along = dot(d, axis)
+            if along <= tol or math.hypot(d[0] - along * axis[0], d[1] - along * axis[1]) > tol:
+                return f"position {k} isn't on the turned ellipse's {'first' if k == 0 else 'second'} axis"
+        return None
+    if n != 5:
+        return f"{n} positions, not 5"
+    sides = []
+    for i, (a, b) in enumerate(zip(ring, ring[1:])):
+        e = (b[0] - a[0], b[1] - a[1])
+        along, across = (u, v) if i % 2 == 0 else (v, u)
+        if abs(dot(e, across)) > tol:
+            return f"side {i} doesn't run at the angle" if i % 2 == 0 else f"side {i} isn't square to the angle"
+        sides.append(abs(dot(e, along)))
+    if min(sides) <= tol:
+        return "degenerate"
+    if shape == "square" and abs(sides[0] - sides[1]) > tol:
+        return "sides differ"
+    return None
+
+
 # ---- driver --------------------------------------------------------------------------
 
 def check(doc):
@@ -209,7 +245,7 @@ def check(doc):
     errors = schema_errors(validator, doc)
     if isinstance(doc, dict) and not errors:
         errors += semantic_errors(doc)
-    warnings = hint_warnings(doc) + class_warnings(doc) if isinstance(doc, dict) and not errors else []
+    warnings = hint_warnings(doc, version) + class_warnings(doc) if isinstance(doc, dict) and not errors else []
     return errors, warnings
 
 

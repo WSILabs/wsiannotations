@@ -1,0 +1,55 @@
+{
+  "_expect": "380 is greater than the maximum of 180",
+  "wsiAnnotations": {
+    "version": "1.1",
+    "writer": {
+      "name": "schema test",
+      "version": "0"
+    }
+  },
+  "layers": [
+    {
+      "id": "layer_1",
+      "name": "Turned shapes",
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "rectangle_turned",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    419.711544,
+                    428.210281
+                  ],
+                  [
+                    607.650068,
+                    496.61431
+                  ],
+                  [
+                    580.288456,
+                    571.789719
+                  ],
+                  [
+                    392.349932,
+                    503.38569
+                  ],
+                  [
+                    419.711544,
+                    428.210281
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "angle": 380
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

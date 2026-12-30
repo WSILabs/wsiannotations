@@ -1,6 +1,7 @@
 # Canonical annotation model
 
-**Status:** spec 1.0, tagged `spec-1.0` on 2026-12-04. Draft 1 (2026-11-29) settled the
+**Status:** spec 1.0, tagged `spec-1.0` on 2026-12-04; 1.1 (the `angle` hint) in progress,
+tagged when a library release writes it. Draft 1 (2026-11-29) settled the
 questions left open in draft 0, and the 1.0 scope (classes and layers, codes, provenance,
 colors) was settled on 2026-12-04; see [Decisions](#decisions). It started from what
 openscope reads and writes: QuPath's GeoJSON conventions plus wsi-viewer's layer
@@ -246,6 +247,7 @@ writers write it back.** These are the ones with a defined meaning:
 | `markerSize` | number | openscope | Point marker size in screen px, 4–24, default 10. |
 | `radius` | number | openscope | Shape hint: the polygon is a circle of this radius (level-0 px). |
 | `shape` | string | openscope, ASAP | Shape hint: `"square"`, `"ellipse"` or `"spline"`. |
+| `angle` | number | HistomicsTK, DICOM | Shape hint (1.1): the ellipse, rectangle or square is turned by this many degrees, -180 to 180, from +x toward +y (clockwise on screen, y being down). Absent means 0. |
 | `unclosed` | array of integers | Aperio, HALO | Shape hint: which of a polygon's rings are drawn without their closing side (see [Shape hints](#shape-hints)). |
 | `negative` | bool | Aperio, HALO, BioImagene | An exclusion: the feature's area is taken out of its layer's other regions, as Aperio's and HALO's negative regions are. Readers make a negative region inside a polygon of its layer a hole of that polygon, and mark the rest `negative: true`. Absent means false. The library's geometry operations don't apply it yet: they see the feature as drawn. |
 
@@ -295,6 +297,17 @@ draw them. A hint says what the polygon was drawn as:
   so area measurements (a microscope field of view, for example) come out exact.
 - `shape: "ellipse"`: an ellipse, stored the same way.
 - `shape: "square"`: a square, stored as a 4-corner ring.
+- `angle` (1.1): the ellipse, square or rectangle is turned, by `angle` degrees about
+  its center, from +x toward +y: clockwise on screen, since y is down. With `shape:
+  "ellipse"` it's a turned ellipse, whose ring starts at the end of its first axis
+  (position 0) and reaches the end of its second a quarter of the way round (position
+  32); with `shape: "square"` a turned square; on a 4-corner ring with no `shape`, a
+  turned rectangle whose first side (positions 0 to 1) runs at `angle`. The ring is the
+  shape for every measurement and operation, as for the other hints; the angle tells
+  editors and writers what was drawn (HistomicsTK and DICOM store turned ellipses and
+  rectangles). Readers repair an angle outside -180 to 180 by adding or taking away 360.
+  Writers making a ring choose an angle in -90 to 90 (a turned ellipse or rectangle
+  looks the same half a turn round), and leave out an angle of 0.
 - `shape: "spline"`: a smooth closed curve through the ring's positions, which are stored
   as they are (no points added). The polygon through them is the shape for every
   measurement and operation; the curve is for drawing only. It's the closed centripetal
@@ -316,7 +329,8 @@ One more hint is about drawing, not shape:
   dropped. Absent means every ring is drawn closed.
 
 Hints let editors keep a circle a circle while resizing, and let writers use a format's
-native ellipse, circle or spline where it has one (Aperio, NDPA, ASAP). An app that edits the geometry
+native ellipse, circle, rectangle or spline where it has one (Aperio, NDPA, ASAP,
+HistomicsTK, DICOM). An app that edits the geometry
 into something else drops the hint.
 
 Readers check a hint against the geometry and ignore one that doesn't fit. The shape
@@ -328,14 +342,22 @@ Tolerances are relative to the bounding box's larger side.
 | `shape: "ellipse"` | n = 129, and positions 0 and 32 are the east and south points of the bounding box (still axis-aligned), within 1e-6. |
 | `radius` | n = 129 (or 33, from before circles had 128 segments), and every position is the same distance from the bounding box's center, within 1e-6: the ring is still round. |
 | `shape: "square"` | n = 5, every edge is horizontal or vertical, the shape isn't degenerate, and width equals height within 1e-6. |
+| `angle` | The hint it turns holds with the ring turned back. With θ the angle, u = (cos θ, sin θ) and v = (−sin θ, cos θ), and c the bounding box's center: for `shape: "ellipse"`, n = 129 and positions 0 and 32 are c + a·u and c + b·v for some a, b > 0; for a rectangle (no `shape`) or `shape: "square"`, n = 5 and the sides run along u and v in turn, the first (positions 0 to 1) along ±u, neither side length is degenerate, and for a square they're equal. All within 1e-6. On anything else (a circle, a spline, a line) the angle doesn't fit, and readers ignore it. |
 | `shape: "spline"` | Always, given the single ring (n ≥ 4). |
 | `unclosed` | Every number is one of the polygon's rings (a `Polygon` or `MultiPolygon`). Readers repair the list itself (removing what isn't a non-negative integer, repeats, and sorting; dropping it if nothing's left) and, like other hints, keep but ignore a number with no ring. |
 
 A 5-position axis-aligned ring without the hint is a rectangle.
 
-Rotated rectangles and ellipses (an earlier attempt had them, see
-[prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md)) aren't in 1.0: they're stored as plain polygons with no
-hint. An `angle` hint may come in a later minor version.
+Turned rectangles and ellipses (an earlier attempt had them, see
+[prior-art](https://github.com/WSILabs/wsi-knowledge/blob/master/annotations/prior-art/README.md))
+weren't in 1.0, where they're plain polygons with no hint. 1.1 adds `angle`. It keeps the
+polygon: a 1.0 reader keeps the unknown key and draws the ring, so the shape looks the
+same everywhere and only editing and writing back to a format with turned shapes know
+more. Ellipses as their center and axes alone, without the ring, were considered and
+left out (2026-12-30): they'd break GeoJSON (RFC 7946 has no ellipse type and forbids
+new ones) and every 1.0 reader, for a saving that only matters to files of hundreds of
+thousands of detected nuclei, whose better mark is a point and whose compact form is
+DICOM.
 
 ## Other inputs
 
@@ -376,6 +398,12 @@ it, and a document can carry it in an optional `slide` block:
   (the app chooses). It never writes that version back.
 - A file without `wsiAnnotations` is read as 1.0. That covers today's wsi-viewer and
   openscope files, and plain GeoJSON.
+- Writers write the newest minor version they know.
+
+| Version | Adds |
+|---------|------|
+| 1.0 (2026-12-04) | |
+| 1.1 | The `angle` hint: turned ellipses, rectangles and squares ([Shape hints](#shape-hints)). |
 
 ## Gaps in today's apps
 
@@ -405,7 +433,7 @@ The questions left open in draft 0, settled on 2026-11-29:
 | z and focal plane | Not in 1.0; kept as format-named properties. |
 | Feature `color` | `"#rrggbb"`, like every other color (2026-12-04; was `[r, g, b]`, QuPath's form, which only the QuPath writer writes now). |
 | Size units | Screen px in 1.0; a level-0 option may come later. |
-| Rotated shapes | Not in 1.0; plain polygons. An `angle` hint may come later. |
+| Rotated shapes | Not in 1.0; plain polygons. 1.1 adds the `angle` hint (2026-12-30), the polygon kept. |
 
 Settled on 2026-12-04, before tagging 1.0:
 

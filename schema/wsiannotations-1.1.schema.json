@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/WSILabs/wsiannotations/master/schema/wsiannotations-1.1.schema.json",
+  "title": "wsiannotations document, spec 1.1",
+  "description": "A canonical annotation document as writers write it (model.md). Readers accept more (open rings, numeric ids, other color forms, files without the wsiAnnotations block); this schema is for what comes out. Rules JSON Schema can't express (unique ids, closed rings, unique class names, shape hints that fit) are checked by schema/validate.py.",
+  "type": "object",
+  "required": ["wsiAnnotations", "layers"],
+  "properties": {
+    "wsiAnnotations": { "$ref": "#/$defs/versionBlock" },
+    "slide": { "$ref": "#/$defs/slide" },
+    "classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/class" }
+    },
+    "layers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/layer" }
+    }
+  },
+
+  "$defs": {
+    "versionBlock": {
+      "type": "object",
+      "required": ["version"],
+      "properties": {
+        "version": { "const": "1.1" },
+        "writer": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "slide": {
+      "description": "The slide's geometry. Writers fill in what they know and leave out what they don't.",
+      "type": "object",
+      "properties": {
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "mppX": { "type": "number", "exclusiveMinimum": 0 },
+        "mppY": { "type": "number", "exclusiveMinimum": 0 },
+        "offsetXnm": { "type": "number" },
+        "offsetYnm": { "type": "number" }
+      }
+    },
+
+    "hexColor": {
+      "description": "Every color: \"#rrggbb\". Readers also accept [r, g, b] and QuPath's packed integer, and write this.",
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "unit": { "type": "number", "minimum": 0, "maximum": 1 },
+
+    "class": {
+      "description": "What a feature is (model.md, \"Classes\"). A class without a color leaves its features to their layer's.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "color": { "$ref": "#/$defs/hexColor" },
+        "visible": { "type": "boolean" },
+        "category": { "$ref": "#/$defs/code", "description": "The broad kind (DICOM's Annotation Property Category)." },
+        "code": { "$ref": "#/$defs/code", "description": "What it is (DICOM's Annotation Property Type)." },
+        "modifiers": {
+          "description": "Refinements (DICOM's Annotation Property Type Modifiers).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/code" }
+        }
+      }
+    },
+
+    "codeFields": {
+      "type": "object",
+      "required": ["scheme", "value", "meaning"],
+      "properties": {
+        "scheme": { "description": "The coding scheme designator: SCT, NCIt, DCM, a lab's own.", "type": "string", "minLength": 1 },
+        "value": { "type": "string", "minLength": 1 },
+        "meaning": { "type": "string", "minLength": 1 },
+        "schemeVersion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "code": {
+      "description": "A coded concept (model.md, \"Codes\"), with the same concept in other schemes.",
+      "$ref": "#/$defs/codeFields",
+      "properties": {
+        "equivalents": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/equivalent" }
+        }
+      }
+    },
+    "equivalent": {
+      "description": "One level only: an equivalent has no equivalents.",
+      "$ref": "#/$defs/codeFields",
+      "not": { "required": ["equivalents"] }
+    },
+
+    "provenance": {
+      "description": "Who or what made a layer's features (model.md, \"Provenance\"). Open: other keys are kept.",
+      "type": "object",
+      "properties": {
+        "creator": { "type": "string", "minLength": 1 },
+        "method": { "enum": ["manual", "automatic", "semiautomatic"] },
+        "algorithm": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+
+    "layer": {
+      "type": "object",
+      "required": ["id", "features"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "color": { "$ref": "#/$defs/hexColor" },
+        "fillOpacity": { "$ref": "#/$defs/unit" },
+        "strokeWidth": { "type": "number", "minimum": 0 },
+        "opacity": { "$ref": "#/$defs/unit" },
+        "visible": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "type": { "type": "string" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "features": { "$ref": "#/$defs/featureCollection" }
+      }
+    },
+
+    "featureCollection": {
+      "type": "object",
+      "required": ["type", "features"],
+      "properties": {
+        "type": { "const": "FeatureCollection" },
+        "features": { "type": "array", "items": { "$ref": "#/$defs/feature" } }
+      }
+    },
+
+    "feature": {
+      "type": "object",
+      "required": ["type", "id", "geometry", "properties"],
+      "properties": {
+        "type": { "const": "Feature" },
+        "id": { "type": "string", "minLength": 1 },
+        "geometry": { "$ref": "#/$defs/geometry" },
+        "properties": { "$ref": "#/$defs/properties" }
+      }
+    },
+
+    "position": {
+      "description": "Level-0 pixels, x right, y down. 2D only.",
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "lineCoordinates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/position" },
+      "minItems": 2
+    },
+    "ring": {
+      "description": "Closed: at least 3 positions plus the first repeated (closure itself is checked by schema/validate.py).",
+      "type": "array",
+      "items": { "$ref": "#/$defs/position" },
+      "minItems": 4
+    },
+    "polygonCoordinates": {
+      "description": "The outer boundary, then any holes.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/ring" },
+      "minItems": 1
+    },
+
+    "geometry": {
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "oneOf": [
+        {
+          "properties": { "type": { "const": "Point" }, "coordinates": { "$ref": "#/$defs/position" } }
+        },
+        {
+          "properties": { "type": { "const": "LineString" }, "coordinates": { "$ref": "#/$defs/lineCoordinates" } }
+        },
+        {
+          "properties": { "type": { "const": "Polygon" }, "coordinates": { "$ref": "#/$defs/polygonCoordinates" } }
+        },
+        {
+          "properties": {
+            "type": { "const": "MultiPoint" },
+            "coordinates": { "type": "array", "items": { "$ref": "#/$defs/position" }, "minItems": 1 }
+          }
+        },
+        {
+          "properties": {
+            "type": { "const": "MultiLineString" },
+            "coordinates": { "type": "array", "items": { "$ref": "#/$defs/lineCoordinates" }, "minItems": 1 }
+          }
+        },
+        {
+          "properties": {
+            "type": { "const": "MultiPolygon" },
+            "coordinates": { "type": "array", "items": { "$ref": "#/$defs/polygonCoordinates" }, "minItems": 1 }
+          }
+        }
+      ]
+    },
+
+    "properties": {
+      "description": "An open bag: unknown properties are allowed and kept. These have a defined meaning.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "classification": {
+          "description": "The feature's class, by name. Its color is the class list's: readers take one here only to add a class the list doesn't have, and writers leave it out.",
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 }
+          },
+          "not": { "required": ["color"] }
+        },
+        "color": { "$ref": "#/$defs/hexColor" },
+        "fillOpacity": { "$ref": "#/$defs/unit" },
+        "strokeWidth": { "type": "number", "minimum": 0 },
+        "isLocked": { "type": "boolean" },
+        "objectType": { "enum": ["annotation", "detection"] },
+        "created": {
+          "description": "ISO 8601, UTC, milliseconds.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+        },
+        "type": { "enum": ["arrow", "measure"] },
+        "arrowhead": { "description": "With type arrow: its heads. end (the default), start or both.", "enum": ["end", "start", "both"] },
+        "arrowSize": { "type": "number", "minimum": 4, "maximum": 30 },
+        "markerShape": { "enum": ["circle", "square", "diamond", "cross"] },
+        "markerSize": { "type": "number", "minimum": 4, "maximum": 24 },
+        "radius": { "type": "number", "exclusiveMinimum": 0 },
+        "shape": { "enum": ["square", "ellipse", "spline"] },
+        "angle": { "description": "1.1: a turned ellipse, rectangle or square, in degrees from +x toward +y (clockwise on screen). Writers leave out 0.", "type": "number", "minimum": -180, "maximum": 180, "not": { "const": 0 } },
+        "unclosed": {
+          "description": "Rings drawn without their closing side, numbered across the polygon's parts (each part's outer ring, then its holes). Display only: the polygon is still an area.",
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "negative": { "type": "boolean" }
+      }
+    }
+  }
+}
