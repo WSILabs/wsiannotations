@@ -19,11 +19,14 @@ buffers with a function whose length is a C `int` (`ctypes.string_at`, `C.GoByte
 Go. IDC's ellipses for one 2024 Connectathon slide, about 500,000 of them, write 2.5 GiB. Both
 now copy by the full `size_t` length.
 
-**DICOM: floats the same on every Windows runtime.** A float coordinate is read as its
+**Numbers the same on every Windows runtime.** A DICOM float coordinate is read as its
 shortest decimal (20.4, not 20.3999996). On Windows that came from `printf`, and MinGW
 builds on msvcrt.dll (winlibs, MSYS2's mingw64) round an exact tie away from zero where
 every other runtime rounds it to even: 2575.53125 read as 2575.5313, not 2575.5312. It now
-comes from yyjson, the same everywhere; on a tie, the even one.
+comes from yyjson, the same everywhere; on a tie, the even one. The last two numbers written
+with `printf` are moved off it too: HistomicsTK's `rgba(...)` fill opacity, to a millionth
+(0.5078125 is 0.507813 everywhere), and the numbers readers put in properties and messages,
+now the shortest text (a DSA opacity of 0.1 is `0.1`, not `0.10000000000000001`).
 
 ## 0.1.6 (2026-12-26)
 

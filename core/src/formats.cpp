@@ -55,7 +55,7 @@ std::string quote(std::string_view s) {
 
 std::string number(double v) {
     if (std::floor(v) == v && std::abs(v) < 9007199254740992.0) return std::to_string(static_cast<long long>(v));
-    return detail::cFormatG(v, 17);
+    return detail::shortestNumber(v);  // not printf: the same text on every runtime
 }
 
 // An object built key by key, in order.
