@@ -28,6 +28,13 @@ with `printf` are moved off it too: HistomicsTK's `rgba(...)` fill opacity, to a
 (0.5078125 is 0.507813 everywhere), and the numbers readers put in properties and messages,
 now the shortest text (a DSA opacity of 0.1 is `0.1`, not `0.10000000000000001`).
 
+**Large DICOM files read 1.7 to 2.6 times as fast.** IDC's annotations for one 2024
+Connectathon slide: 508,000 ellipses in 5.1 s, not 13.2 s, and 335,000 points in 1.9 s, not
+3.2 s (Windows, release build). An ellipse's 128 directions are worked out once, not for each
+ellipse; rings are moved into their geometry, not copied twice; a float's shortest decimal is
+read back by yyjson, not `strtod` with its locale switch; numbers' digits are found once.
+The same numbers as before, to the bit.
+
 ## 0.1.6 (2026-12-26)
 
 **Geometry: no more slivers crossing themselves** (#83). Where an offset or a boolean leaves a
