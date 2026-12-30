@@ -400,6 +400,20 @@ TEST_CASE("Writers write coordinates as plain decimals, never with an exponent")
     CHECK(xml.find("e+") == std::string::npos);
 }
 
+TEST_CASE("Numbers written the same on every runtime, exact ties included") {
+    // 0.5078125 (65/128) is exactly halfway between 0.507812 and 0.507813: printf("%.6g") gives
+    // the one or the other by runtime (msvcrt.dll rounds ties away from zero).
+    const Document doc = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"p",)"
+                                  R"("geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,0]]]},)"
+                                  R"("properties":{"color":"#102030","fillOpacity":0.5078125}}]}]})")
+                             .document;
+    const std::string dsa = writeHistomicstk(doc).text;
+    CHECK(dsa.find("rgba(16, 32, 48, 0.507813)") != std::string::npos);
+    // A DSA fill opacity read back: the shortest text, not 17 digits.
+    const ReadResult r = readAnnotations(R"j({"elements":[{"type":"point","center":[0,0,0],"fillColor":"rgba(1, 2, 3, 0.1)"}]})j");
+    CHECK(r.document.layers[0].features[0].properties.find(R"("fillOpacity":0.1)") != std::string::npos);
+}
+
 TEST_CASE("Aperio: freehand rings repeat their first vertex, since ImageScope doesn't join them") {
     // A triangle with a triangular hole, from GeoJSON (no unclosed hint): both closed.
     const Document doc = readJson(R"({"layers":[{"id":"l","features":[{"type":"Feature","id":"p",)"

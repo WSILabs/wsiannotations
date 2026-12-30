@@ -1608,7 +1608,9 @@ FormatWriteResult writeHistomicstk(const Document& input) {
                 const bool keptFillOk = detail::dsaColor(keptFill, &fillWas, &fillAlpha);
                 if (yyjson_is_num(fo) || opacity > 0) {
                     if (!(keptFillOk && std::abs(fillAlpha - opacity) < 1e-9)) {
-                        const std::string a = detail::cFormatG(opacity, 6);
+                        // To a millionth, rounded half away from zero; not printf("%.6g"), whose
+                        // exact ties (0.5078125) round differently on msvcrt.dll.
+                        const std::string a = detail::plainDecimal(std::round(opacity * 1e6) / 1e6);
                         const std::string rgba = "rgba(" + std::to_string(own.r) + ", " + std::to_string(own.g) + ", " +
                                                  std::to_string(own.b) + ", " + a + ")";
                         put(md, el, "fillColor", yyjson_mut_strcpy(md, rgba.c_str()));
