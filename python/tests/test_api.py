@@ -103,3 +103,16 @@ def test_slideviewer_from_a_folder_an_mrxs_and_memory(tmp_path):
     with pytest.raises(wa.WsiAnnotationsError) as e:
         wa.Document.from_slideviewer(files)
     assert e.value.kind == "file error"
+
+
+def test_buffers_are_copied_whole():
+    """The library's buffers are copied by their size_t length, not through ctypes.string_at,
+    whose C int length fails past 2 GiB (IDC's 2024 Connectathon ellipses write 2.5 GiB of
+    JSON): every byte, NULs included, and nothing for an empty one."""
+    import ctypes
+    from wsiannotations import _capi
+
+    data = b"ab\x00cd\xff" * 1000
+    buf = ctypes.create_string_buffer(data, len(data))
+    assert _capi.copy_out(ctypes.addressof(buf), len(data)) == data
+    assert _capi.copy_out(ctypes.addressof(buf), 0) == b""

@@ -168,10 +168,16 @@ WRITE_PRETTY = 1
 WRITE_SKIP_NEGATIVE = 2
 
 
+def copy_out(ptr, size):
+    """The `size` bytes at `ptr`. Not ctypes.string_at, whose length is a C int: it fails
+    past 2 GiB (a large document's JSON)."""
+    return (ctypes.c_char * size).from_address(ptr).raw if size else b""
+
+
 def take_bytes(ptr, size):
     """Copies a library-owned buffer into bytes and frees it."""
     try:
-        return ctypes.string_at(ptr, size)
+        return copy_out(ptr, size)
     finally:
         lib.wsiannotations_free(ptr)
 
@@ -179,6 +185,6 @@ def take_bytes(ptr, size):
 def take_string(ptr, size):
     """Copies a library-owned buffer into a str and frees it."""
     try:
-        return ctypes.string_at(ptr, size).decode("utf-8")
+        return copy_out(ptr, size).decode("utf-8")
     finally:
         lib.wsiannotations_free(ptr)

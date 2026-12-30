@@ -79,7 +79,10 @@ func take(p unsafe.Pointer, size C.size_t) []byte {
 	if p == nil {
 		return nil
 	}
-	return C.GoBytes(p, C.int(size))
+	// Not C.GoBytes: its length is a C int, which wraps past 2 GiB (a large document's JSON).
+	out := make([]byte, int(size))
+	copy(out, unsafe.Slice((*byte)(p), int(size)))
+	return out
 }
 
 // cbytes is data for the length of a call, as the C API takes it.
