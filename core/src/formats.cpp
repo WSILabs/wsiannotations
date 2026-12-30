@@ -1604,16 +1604,36 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
             const double base = !idx.empty() && idx[0] == 0 ? 0 : 1;
             if (!idx.empty() && idx[0] == 0)
                 warn(&r.issues, "index-base", "group " + lid + "'s point index list starts at 0; read as 0-based", path);
-            for (size_t i = 0; i < n && i < idx.size(); ++i) {
-                const double a = idx[i] - base, b = i + 1 < n && i + 1 < idx.size() ? idx[i + 1] - base : double(c.size());
-                if (a < 0 || b > double(c.size()) || a >= b || std::fmod(a, 2) != 0 || std::fmod(b - a, 2) != 0) {
+            // The index counts values (x and y each one), as PS3.3 C.37.1.2 says. Some writers
+            // count points (ALOVAS 1); a list that's bad as values but fits exactly as points is
+            // read as points, reported. (One that fits both ways can't be told apart: it's read as
+            // values.)
+            const auto spansOf = [&](double unit, std::vector<bool>* ok) {
+                std::vector<std::pair<size_t, size_t>> out;
+                for (size_t i = 0; i < n && i < idx.size(); ++i) {
+                    const double a = (idx[i] - base) * unit,
+                                 b = i + 1 < n && i + 1 < idx.size() ? (idx[i + 1] - base) * unit : double(c.size());
+                    const bool good = !(a < 0 || b > double(c.size()) || a >= b || std::fmod(a, 2) != 0 || std::fmod(b - a, 2) != 0);
+                    ok->push_back(good);
+                    out.push_back(good ? std::pair<size_t, size_t>{size_t(a), size_t(b)} : std::pair<size_t, size_t>{0, 0});
+                }
+                return out;
+            };
+            std::vector<bool> ok;
+            spans = spansOf(1, &ok);
+            if (std::find(ok.begin(), ok.end(), false) != ok.end()) {
+                std::vector<bool> asPoints;
+                std::vector<std::pair<size_t, size_t>> pointSpans = spansOf(2, &asPoints);
+                if (!asPoints.empty() && std::find(asPoints.begin(), asPoints.end(), false) == asPoints.end()) {
+                    warn(&r.issues, "index-unit", "group " + lid + "'s point index list counts points, not values; read as points", path);
+                    spans = std::move(pointSpans);
+                    ok = std::move(asPoints);
+                }
+            }
+            for (size_t i = 0; i < ok.size(); ++i)
+                if (!ok[i])
                     warn(&r.issues, "feature-skipped", "annotation " + std::to_string(i + 1) + " of group " + lid +
                                                            " has a bad point index", path);
-                    spans.push_back({0, 0});
-                    continue;
-                }
-                spans.push_back({size_t(a), size_t(b)});
-            }
         } else if (pc) {
             warn(&r.issues, "unknown-type", "group " + lid + " has graphic type " + type + "; skipped", path);
         }

@@ -869,14 +869,28 @@ def read_dicom(path, slide):
         elif dicom_type in ("POLYLINE", "POLYGON"):
             idx = dicom_nums(g, 0x00660040)
             base = 0 if idx and idx[0] == 0 else 1
-            for i in range(min(n, len(idx))):
-                a = idx[i] - base
-                b = idx[i + 1] - base if i + 1 < min(n, len(idx)) else len(coords)
-                if a < 0 or b > len(coords) or a >= b or a % 2 or (b - a) % 2:
+
+            def spans_of(unit):
+                """Each annotation's (start, end) in values, or None where the index is bad."""
+                out, m = [], min(n, len(idx))
+                for i in range(m):
+                    a = (idx[i] - base) * unit
+                    b = (idx[i + 1] - base) * unit if i + 1 < m else len(coords)
+                    out.append(None if a < 0 or b > len(coords) or a >= b or a % 2 or (b - a) % 2 else (a, b))
+                return out
+
+            # Values, as the standard says; a list bad as values that fits exactly as points
+            # (ALOVAS 1 counts points) is read as points.
+            found = spans_of(1)
+            if None in found:
+                as_points = spans_of(2)
+                if as_points and None not in as_points:
+                    warnings.append(f"group {lid}'s point index list counts points, not values; read as points")
+                    found = as_points
+            for i, s in enumerate(found):
+                if s is None:
                     warnings.append(f"annotation {i + 1} of group {lid} has a bad point index")
-                    spans.append((0, 0))
-                else:
-                    spans.append((a, b))
+                spans.append(s or (0, 0))
         else:
             warnings.append(f"group {lid} has graphic type {dicom_type}; skipped")
 

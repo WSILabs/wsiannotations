@@ -779,7 +779,9 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
   - `POLYLINE`: a line; `POLYGON`: a polygon (closed by the reader; one of fewer than 3
     points is read as a line, reported). Both through `LongPrimitivePointIndexList`, the
     1-based index of each annotation's first value (not point) in the coordinates; one
-    starting at 0 is read as 0-based, reported.
+    starting at 0 is read as 0-based, reported. A list that's bad as values but fits
+    exactly as points (ALOVAS 1 counts points) is read as points, reported (`index-unit`);
+    one that fits both ways is read as values, as the standard says.
   - `RECTANGLE`: its 4 corners as a polygon; an axis-aligned square gets the square hint.
   - `ELLIPSE`: 4 points, the major axis's ends then the minor's. Axis-aligned, the model's
     ring with the ellipse hint; turned, the ring turned to the major axis, without a hint.
