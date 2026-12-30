@@ -854,7 +854,11 @@ WG-26 connectathons' tools. From the standard, highdicom's code, and the samples
   automatic or semiautomatic layer without an algorithm gets one named "unknown", since
   DICOM requires it. The creator is the document's `ContentCreatorName` when every layer
   that names one names the same; different creators are reported. Coordinates as 32-bit
-  floats when every one is exactly one, else doubles. A layer the reader made from a group
+  floats when every one in the group is one, else doubles: exactly a float, or the
+  shortest decimal the reader reads a float as (20.4), or within 1e-12 of that (an
+  ellipse's axes, worked back from its ring). So a file read from floats is written as
+  floats, not at twice the size; a turned ellipse whose axes weren't exact in its floats
+  comes back as doubles. A layer the reader made from a group
   gets its measurements (`dicom.measurements`, with their kept definitions) back.
 - **Reported, once per kind:** holes (Supplement 222 has none: outer rings are written),
   `negative` regions, names, arrows and rulers (lines), splines and circles, features' own

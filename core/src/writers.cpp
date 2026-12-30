@@ -2271,18 +2271,29 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
         if (own && differ) drop(l.id, "color", "DICOM colors annotation groups, not annotations: features' own colors not written");
         item.push_back(Out{tag(0x0062, 0x000D), "US", binary(rgbToLab(color)), {}});
 
-        // Coordinates: floats when every one is exactly a float, else doubles.
+        // Coordinates: floats when every one is a float, else doubles. A float is exactly one, or
+        // the decimal the DICOM reader reads one as (its shortest, 20.4 for 20.3999996f), or
+        // within 1e-12 of that: an ellipse's axes, worked back from its ring, come out that close
+        // to the floats they were read from. Written as that float, it reads back as it was, and
+        // a file read from floats is written as floats, not at twice the size. A coordinate
+        // that's truly a double is almost never so near a float, let alone a whole group's.
         std::vector<double> values;
         for (const auto& a : g.annotations)
             for (const geometry::Point& p : a) {
                 values.push_back(p.x);
                 values.push_back(p.y);
             }
-        const bool floats = std::all_of(values.begin(), values.end(), [](double v) { return double(float(v)) == v; });
+        const bool floats = std::all_of(values.begin(), values.end(), [](double v) {
+            const float f = float(v);
+            if (double(f) == v) return true;
+            if (!std::isfinite(f)) return false;
+            const double read = detail::shortestFloat(f);
+            return read == v || std::abs(read - v) <= 1e-12 * std::max(1.0, std::abs(v));
+        });
         if (floats) {
             std::vector<float> fv;
             fv.reserve(values.size());
-            for (double v : values) fv.push_back(float(v));  // exact: checked above
+            for (double v : values) fv.push_back(float(v));  // the float it is: checked above
             item.push_back(Out{tag(0x0066, 0x0016), "OF", binary(fv), {}});
         } else {
             item.push_back(Out{tag(0x0066, 0x0022), "OD", binary(values), {}});

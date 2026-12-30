@@ -35,6 +35,14 @@ ellipse; rings are moved into their geometry, not copied twice; a float's shorte
 read back by yyjson, not `strtod` with its locale switch; numbers' digits are found once.
 The same numbers as before, to the bit.
 
+**DICOM written from DICOM keeps its floats.** The writer used 32-bit floats only for
+coordinates that were exactly floats, but the reader reads a float as its shortest decimal
+(20.4), which as a double isn't one: a file read from floats was written back as doubles, at
+twice the size. Those decimals, and an ellipse's axes worked back from its ring (within
+1e-12), now count as floats and are written as the floats they came from. IDC's 335,628
+points for one Connectathon slide write back at 3.8 MiB, not 6.4, and its rectangles at
+11.5 MiB, the original's size, not 21.8.
+
 ## 0.1.6 (2026-12-26)
 
 **Geometry: no more slivers crossing themselves** (#83). Where an offset or a boolean leaves a
