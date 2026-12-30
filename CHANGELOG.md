@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.7 (unreleased)
+## 0.1.7 (2026-12-30)
 
 **DICOM: index lists that count points are read.** In a group of several polylines or
 polygons, the index list gives where each one's coordinates start, counted in values (x and
