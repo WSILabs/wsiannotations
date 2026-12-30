@@ -3,6 +3,7 @@ slide it's given, and refuses a slide it can't put annotations on."""
 import io
 import json
 import math
+import struct
 from pathlib import Path
 
 import pytest
@@ -173,3 +174,53 @@ def test_a_kept_specimen_is_written_only_when_its_in_dicoms_json_model(element, 
     ds = pydicom.dcmread(io.BytesIO(data))
     assert ("ContainerIdentifier" in ds) == kept
     assert any(d["what"] == "specimen" for d in drops) == (not kept)
+
+
+def ellipses(coords, vr):
+    """The sample with its ellipse group (group 2) holding `coords` (x, y pairs, 4 per
+    ellipse) as floats (`OF`) or doubles (`OD`), read; and that group's coordinate element."""
+    ds = pydicom.dcmread(SAMPLE_GRAPHIC_TYPES)
+    g = ds.AnnotationGroupSequence[1]
+    assert g.GraphicType == "ELLIPSE"
+    g.NumberOfAnnotations = len(coords) // 8
+    for k in ("PointCoordinatesData", "DoublePointCoordinatesData"):
+        if k in g:
+            delattr(g, k)
+    if vr == "OF":
+        g.PointCoordinatesData = struct.pack(f"<{len(coords)}f", *coords)
+    else:
+        g.DoublePointCoordinatesData = struct.pack(f"<{len(coords)}d", *coords)
+    out = io.BytesIO()
+    ds.save_as(out, enforce_file_format=True)
+    return wa.Document.from_data(out.getvalue()), g
+
+
+def written_group(doc, label):
+    data, _ = doc.to_dicom()
+    ds = pydicom.dcmread(io.BytesIO(data))
+    return next(g for g in ds.AnnotationGroupSequence if g.AnnotationGroupLabel == label)
+
+
+SAMPLE_GRAPHIC_TYPES = ROOT / "corpus/formats/dicom/sm_image.every-graphic-type.dcm"
+# Three ellipses whose axes' ends aren't whole numbers: one across, one down, one turned.
+ELLIPSE_COORDS = [1000.3, 2000.7, 1100.9, 2000.7, 1050.6, 1980.1, 1050.6, 2021.3,
+                  3000.17, 1200.4, 3000.17, 1400.6, 2950.2, 1300.5, 3050.14, 1300.5,
+                  500.3, 500.3, 600.7, 600.7, 530.4, 570.6, 570.6, 530.4]
+
+
+def test_ellipses_read_from_floats_are_written_as_the_same_floats():
+    doc, source = ellipses(ELLIPSE_COORDS, "OF")
+    g = written_group(doc, "ellipses")
+    assert "PointCoordinatesData" in g and "DoublePointCoordinatesData" not in g
+    # The across and down ones byte for byte; the turned one's minor axis may run either way.
+    assert g.PointCoordinatesData[:64] == source.PointCoordinatesData[:64]
+    def ends(b):  # the turned ellipse's 4 points
+        return sorted(struct.unpack("<2f", b[i:i + 8]) for i in range(64, 96, 8))
+
+    assert ends(g.PointCoordinatesData) == ends(source.PointCoordinatesData)
+
+
+def test_ellipses_of_doubles_stay_doubles():
+    doc, source = ellipses([v + 1e-6 / 3 for v in ELLIPSE_COORDS], "OD")
+    g = written_group(doc, "ellipses")
+    assert "DoublePointCoordinatesData" in g and "PointCoordinatesData" not in g

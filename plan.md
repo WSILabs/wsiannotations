@@ -446,6 +446,35 @@ most of it already: coded categories and types, measurements, and specimen ident
       how that was calibrated (a ruler in the image, a fixed camera). Sizes are computed
       from the geometry and that calibration, never stored.
 
+### 8. Shapes kept as their parameters (parked)
+
+Found 2026-12-30, measuring IDC's 2024 Connectathon objects; parked with the feature
+freeze, to be taken up later. model.md stores an ellipse as a 129-point polygon (circles
+too), so every reader can draw it. For files made of ellipses that costs a lot:
+
+| TCGA-AF-2687, 335,628 ellipses | Size |
+|---|---|
+| DICOM (`ELLIPSE`, 4 float points each) | 11.5 MiB |
+| Our DICOM rewrite (from the `shape` hint) | 21.8 MiB |
+| Canonical JSON | 1,656 MiB (144 times), 617 MiB gzipped |
+| In memory | about 690 MB of points |
+
+The 508k-ellipse TCGA-AF-2689 is 2.5 GiB of JSON. The polygons are also most of the read
+time: building them is now about as quick as allocating 508k rings of 129 points can be
+(#94). Points (16 times, 190 bytes of JSON for 12 bytes of DICOM) and rectangles (7 times)
+are bloated too, by the per-feature wrapper and repeated properties, but they compress well.
+And IDC's turned ellipses aren't exact in their floats (the minor axis 1e-4 px off
+perpendicular or center): the model's perfect ellipse can't keep that, so they don't write
+back byte for byte.
+
+- [ ] **Ellipses (and circles) as center and axes** in the model, the polygon worked out by
+      readers that want one: a 1.1-style addition (for example a `shape` object with
+      `center`, `axes` and `rotation`, beside a polygon kept for 1.0 readers, or in place
+      of it in a new version). Decide how 1.0 readers still draw it, and what the geometry
+      operations do with it (they need the polygon).
+- [ ] **A compact form for large documents** (columnar coordinates, properties shared by a
+      group's features), if JSON's per-feature cost matters once ellipses are fixed.
+
 ## Waiting on the maintainer
 
 Things only a person with the apps, licenses or slides can do. Kept current as work lands;

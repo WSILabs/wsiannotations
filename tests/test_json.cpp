@@ -881,6 +881,31 @@ TEST_CASE("HistomicsTK writer: shapes from the geometry, back the same; holes ke
     CHECK(what.count("multipart") == 1);
 }
 
+TEST_CASE("DICOM writer: coordinates read from floats are written as the same floats") {
+    // IDC's nuclei are 32-bit floats (PointCoordinatesData), read as their shortest decimals,
+    // which aren't exactly floats as doubles: written back as the same floats, not doubles.
+    const std::string in = slurpFile(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats/dicom/TCGA-AA-3712-01Z-00-DX1.nuclei.dcm");
+    const ReadResult r = readAnnotations(in);
+    const FormatWriteResult w = writeDicom(r.document);
+    // The float data is the source's, byte for byte, so it appears in the output as it is.
+    const auto floatsOf = [](const std::string& file) {
+        // Explicit VR little endian: (0066,0016) OF, 2 reserved bytes, a 4-byte length.
+        const std::string head("\x66\x00\x16\x00OF\x00\x00", 8);
+        const size_t at = file.find(head);
+        if (at == std::string::npos) return std::string();
+        uint32_t n;
+        std::memcpy(&n, file.data() + at + 8, 4);
+        return file.substr(at + 12, n);
+    };
+    const std::string before = floatsOf(in), after = floatsOf(w.text);
+    REQUIRE(!before.empty());
+    CHECK(after == before);
+    CHECK(w.text.find(std::string("\x66\x00\x22\x00OD", 6)) == std::string::npos);  // no doubles
+    CHECK(w.text.size() < in.size() * 1.2);
+    const ReadResult back = readAnnotations(w.text);
+    CHECK(back.document.layers[0].features[0].geometry.parts == r.document.layers[0].features[0].geometry.parts);
+}
+
 TEST_CASE("DICOM writer: a DICOM document written back reads the same; others need the slide") {
     const ReadResult r = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats/dicom/SCC_04_1.regions.dcm"));
     DicomWriteOptions o;
