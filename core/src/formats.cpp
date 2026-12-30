@@ -62,7 +62,10 @@ std::string number(double v) {
 class Obj {
 public:
     Obj& add(std::string_view key, const std::string& json) {
-        body_ += (body_.empty() ? "" : ",") + quote(key) + ":" + json;
+        if (!body_.empty()) body_ += ',';  // appended in place: no temporaries
+        body_ += quote(key);
+        body_ += ':';
+        body_ += json;
         return *this;
     }
     Obj& str(std::string_view key, std::string_view value) { return add(key, quote(value)); }
@@ -161,14 +164,24 @@ double parseNumber(const char* text, bool* ok, bool decimalComma = false, bool* 
 // openscope's ring: 128 segments from east, clockwise on screen (y down), scaled so the
 // polygon's area equals the true ellipse's, closed.
 geometry::Ring ellipseRing(double cx, double cy, double rx, double ry) {
-    const double pi = 3.14159265358979323846;
-    const int n = 128;
-    const double k = std::sqrt(2 * pi / (n * std::sin(2 * pi / n)));
+    constexpr int n = 128;
+    // The unit circle's points, worked out once: the same numbers as cos(t) and sin(t) each time.
+    struct Circle {
+        double k, cos[n], sin[n];
+        Circle() {
+            const double pi = 3.14159265358979323846;
+            k = std::sqrt(2 * pi / (n * std::sin(2 * pi / n)));
+            for (int i = 0; i < n; ++i) {
+                const double t = 2 * pi * i / n;
+                cos[i] = std::cos(t);
+                sin[i] = std::sin(t);
+            }
+        }
+    };
+    static const Circle c;
     geometry::Ring r;
-    for (int i = 0; i <= n; ++i) {
-        const double t = 2 * pi * (i % n) / n;
-        r.push_back({cx + std::cos(t) * rx * k, cy + std::sin(t) * ry * k});
-    }
+    r.reserve(n + 1);
+    for (int i = 0; i <= n; ++i) r.push_back({cx + c.cos[i % n] * rx * c.k, cy + c.sin[i % n] * ry * c.k});
     return r;
 }
 
@@ -180,8 +193,15 @@ geometry::Ring closedRing(geometry::Ring r) {
 Geometry makeGeometry(GeometryType type, std::vector<std::vector<geometry::Point>> part) {
     Geometry g;
     g.type = type;
-    g.parts = {std::move(part)};
+    g.parts.push_back(std::move(part));  // not = {...}: an initializer list's elements are copied
     return g;
+}
+
+// One ring or line, moved in: makeGeometry(type, {ring}) copies it.
+Geometry makeGeometry1(GeometryType type, geometry::Ring ring) {
+    std::vector<std::vector<geometry::Point>> part;
+    part.push_back(std::move(ring));
+    return makeGeometry(type, std::move(part));
 }
 
 pugi::xml_document parseXml(std::string_view xml) {
@@ -1666,10 +1686,13 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
             }
         }
 
+        layer.features.reserve(layer.features.size() + spans.size());
+        const std::string classification = kind.empty() ? "" : Obj().str("name", kind).json();
         for (size_t i = 0; i < spans.size(); ++i) {
             const auto [a, b] = spans[i];
             if (a == b) continue;
             geometry::Ring pts;
+            pts.reserve((b - a) / 2);
             bool finite = true;
             for (size_t k = a; k + 1 < b; k += 2) {
                 pts.push_back({c[k], c[k + 1]});
@@ -1686,8 +1709,8 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
             if (type == "POINT") {
                 f.geometry = makeGeometry(GeometryType::Point, {{pts[0]}});
             } else if (type == "RECTANGLE") {
-                const geometry::Ring ring = closedRing(pts);
-                f.geometry = makeGeometry(GeometryType::Polygon, {ring});
+                f.geometry = makeGeometry1(GeometryType::Polygon, closedRing(pts));
+                const geometry::Ring& ring = f.geometry.parts[0][0];
                 geometry::Bounds bb = geometry::bounds(geometry::Shape{{}, {}, {{ring}}});
                 const double w = bb.x1 - bb.x0, h = bb.y1 - bb.y0, size = std::max(w, h);
                 bool aligned = size > 0;
@@ -1705,23 +1728,23 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                 const double major = std::hypot(p1.x - p0.x, p1.y - p0.y) / 2, minor = std::hypot(p3.x - p2.x, p3.y - p2.y) / 2;
                 const double size = std::max(major, minor);
                 if (level(p1.y - p0.y, size) && level(p3.x - p2.x, size)) {
-                    f.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(cx, cy, major, minor)});
+                    f.geometry = makeGeometry1(GeometryType::Polygon, ellipseRing(cx, cy, major, minor));
                     hint = "ellipse";
                 } else if (level(p1.x - p0.x, size) && level(p3.y - p2.y, size)) {
-                    f.geometry = makeGeometry(GeometryType::Polygon, {ellipseRing(cx, cy, minor, major)});
+                    f.geometry = makeGeometry1(GeometryType::Polygon, ellipseRing(cx, cy, minor, major));
                     hint = "ellipse";
                 } else {  // turned: the model's ring, rotated to the major axis
                     const double t = std::atan2(p1.y - p0.y, p1.x - p0.x), ct = std::cos(t), st = std::sin(t);
                     geometry::Ring ring = ellipseRing(0, 0, major, minor);
                     for (geometry::Point& p : ring) p = {cx + p.x * ct - p.y * st, cy + p.x * st + p.y * ct};
-                    f.geometry = makeGeometry(GeometryType::Polygon, {ring});
+                    f.geometry = makeGeometry1(GeometryType::Polygon, std::move(ring));
                 }
             } else if (type == "POLYGON" && pts.size() >= 3) {
-                f.geometry = makeGeometry(GeometryType::Polygon, {closedRing(pts)});
+                f.geometry = makeGeometry1(GeometryType::Polygon, closedRing(std::move(pts)));
             } else if (pts.size() >= 2) {
                 if (type == "POLYGON")
                     warn(&r.issues, "unknown-type", f.id + " is a polygon of " + std::to_string(pts.size()) + " points; read as a line", path);
-                f.geometry = makeGeometry(GeometryType::LineString, {pts});
+                f.geometry = makeGeometry1(GeometryType::LineString, std::move(pts));
             } else {
                 f.geometry = makeGeometry(GeometryType::Point, {{pts[0]}});
             }
@@ -1734,7 +1757,7 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                 continue;
             }
             if (!hint.empty()) props.str("shape", hint);
-            if (!kind.empty()) props.add("classification", Obj().str("name", kind).json());
+            if (!classification.empty()) props.add("classification", classification);
             if (!measured[i].empty()) {
                 Obj m;
                 for (const auto& [name, value] : measured[i]) m.add(name, number(value));

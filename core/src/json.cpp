@@ -1582,7 +1582,11 @@ double shortestFloat(float x) {
     char* end = yyjson_mut_write_number(&val, buf);
     if (!end) return double(x);
     *end = 0;
-    return cStrtod(buf, nullptr);
+    // Read back by yyjson too: correctly rounded, and without cStrtod's locale switch, which
+    // costs more than the rest (a large DICOM group has millions of these).
+    yyjson_val read;
+    if (!yyjson_read_number(buf, &read, 0, nullptr, nullptr)) return cStrtod(buf, nullptr);
+    return yyjson_get_num(&read);
 }
 
 std::string shortestNumber(double v) {
@@ -1601,9 +1605,10 @@ std::string shortestNumber(double v) {
     sci += std::to_string(e);
     // The exact form of a huge number has as many digits as the padded one, give or take
     // one; it's only worked out where it could be the shorter.
-    const std::string padded = fixedForm(d);
+    std::string padded = fixedForm(d);
     if (padded.size() > sci.size() + 1) return sci;
-    const std::string fixed = plainDecimal(v);
+    // Below 2^53 the padded form is the exact one (plainDecimal), without finding the digits again.
+    const std::string fixed = std::fabs(v) < 9007199254740992.0 ? std::move(padded) : plainDecimal(v);
     return sci.size() < fixed.size() ? sci : fixed;
 }
 
