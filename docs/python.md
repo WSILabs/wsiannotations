@@ -36,7 +36,7 @@ numpy.
 ```pycon
 >>> import wsiannotations as wa
 >>> wa.spec_version
-'1.0'
+'1.1'
 
 ```
 
@@ -151,7 +151,7 @@ The whole document is canonical JSON, the one format that loses nothing:
 >>> import json
 >>> canonical = json.loads(doc.to_json())
 >>> canonical["wsiAnnotations"]["version"]
-'1.0'
+'1.1'
 
 ```
 

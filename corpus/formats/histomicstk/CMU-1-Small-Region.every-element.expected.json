@@ -1,6 +1,6 @@
 {
   "wsiAnnotations": {
-    "version": "1.0"
+    "version": "1.1"
   },
   "slide": {
     "width": 2220,
@@ -309,6 +309,7 @@
               "classification": {
                 "name": "roi"
               },
+              "angle": -30,
               "color": "#a313ba",
               "histomicstk": {
                 "type": "rectangle",
@@ -1404,6 +1405,8 @@
             },
             "properties": {
               "name": "rotated ellipse",
+              "shape": "ellipse",
+              "angle": 45,
               "color": "#ff8800",
               "histomicstk": {
                 "type": "ellipse",

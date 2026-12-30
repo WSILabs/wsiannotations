@@ -172,9 +172,9 @@ std::string hex(Rgb c) {
 // Normalized: an accepted form rewritten in the written form (a color as "#rrggbb"), not reported.
 enum class Verdict { Valid, Normalized, Repaired, Invalid };
 
-enum class Kind { String, Bool, Range, Positive, Enum, Timestamp, Color };
+enum class Kind { String, Bool, Range, Positive, Angle, Enum, Timestamp, Color };
 
-// A property model.md defines, and what a valid value is (schema/wsiannotations-1.0).
+// A property model.md defines, and what a valid value is (schema/wsiannotations-1.1).
 struct PropertyRule {
     const char* key;
     Kind kind;
@@ -201,6 +201,7 @@ const PropertyRule kPropertyRules[] = {
     {"markerSize", Kind::Range, 4, 24, {}, "not a number"},
     {"radius", Kind::Positive, 0, 0, {}, "not a positive number"},
     {"shape", Kind::Enum, 0, 0, {"square", "ellipse", "spline"}, "not square, ellipse or spline"},
+    {"angle", Kind::Angle, -180, 180, {}, "not a number"},
     {"negative", Kind::Bool, 0, 0, {}, "not true or false"},
 };
 
@@ -360,7 +361,8 @@ Verdict checkProperty(const PropertyRule& rule, yyjson_val* v, std::string* now)
         }
         return Verdict::Invalid;
     case Kind::Range:
-    case Kind::Positive: {
+    case Kind::Positive:
+    case Kind::Angle: {
         double d;
         bool repaired = false;
         if (yyjson_is_num(v)) {
@@ -376,6 +378,13 @@ Verdict checkProperty(const PropertyRule& rule, yyjson_val* v, std::string* now)
         }
         if (rule.kind == Kind::Positive) {
             if (!(d > 0)) return Verdict::Invalid;
+        } else if (rule.kind == Kind::Angle) {
+            // A whole turn more or less is the same angle (model.md, "Shape hints").
+            if (d < rule.lo || d > rule.hi) {
+                d = std::remainder(d, 360.0);
+                repaired = true;
+            }
+            if (d == 0) return Verdict::Invalid;  // "0" or "360": no turn, so no hint
         } else if (d < rule.lo || d > rule.hi) {
             d = d < rule.lo ? rule.lo : rule.hi;
             repaired = true;
@@ -1040,8 +1049,11 @@ private:
             }
         }
 
+        yyjson_val* angle = yyjson_obj_get(props, "angle");
+        const bool noTurn = yyjson_is_num(angle) && std::remainder(yyjson_get_num(angle), 360.0) == 0;
         for (const PropertyRule& rule : kPropertyRules) {
             if (circle && std::strcmp(rule.key, "shape") == 0) continue;
+            if (noTurn && std::strcmp(rule.key, "angle") == 0) continue;
             yyjson_val* v = yyjson_obj_get(props, rule.key);
             if (!v) continue;
             std::string now;
@@ -1051,6 +1063,13 @@ private:
             case Verdict::Repaired: repaired(false, rule.key, v, now); break;
             case Verdict::Invalid: dropped(false, rule.key, v, rule.expect); break;
             }
+        }
+
+        // angle 0 is no turn: left out, as writers leave it out (model.md, "Shape hints"); so
+        // is a whole number of turns, reported.
+        if (noTurn) {
+            if (yyjson_get_num(angle) == 0) changes.push_back({false, "angle", std::nullopt});
+            else dropped(false, "angle", angle, "a whole number of turns, which is no turn");
         }
 
         // unclosed: which rings are drawn open (model.md, "Shape hints"), numbered across the
@@ -1847,6 +1866,50 @@ std::string shortestNumber(double v) {
     // Below 2^53 the padded form is the exact one (plainDecimal), without finding the digits again.
     const std::string fixed = std::fabs(v) < 9007199254740992.0 ? std::move(padded) : plainDecimal(v);
     return sci.size() < fixed.size() ? sci : fixed;
+}
+
+bool axisEllipse(const Geometry& g) { return wsiannotations::ellipseRing(g); }
+
+std::optional<TurnedShape> turnedShape(const Geometry& g, const std::string& shape, double angle) {
+    if (!(angle != 0) || !std::isfinite(angle) || (shape != "ellipse" && shape != "square" && !shape.empty()))
+        return std::nullopt;
+    Box box;
+    const auto* ring = hintRing(g, &box);
+    if (!ring) return std::nullopt;
+    constexpr double pi = 3.14159265358979323846;
+    const double t = angle * pi / 180, tol = 1e-6 * box.side();
+    const geometry::Point u{std::cos(t), std::sin(t)}, v{-std::sin(t), std::cos(t)}, c{box.cx(), box.cy()};
+    auto dot = [](geometry::Point p, geometry::Point q) { return p.x * q.x + p.y * q.y; };
+    if (shape == "ellipse") {
+        if (ring->size() != 129) return std::nullopt;
+        double axes[2];
+        for (int i = 0; i < 2; ++i) {
+            const geometry::Point& p = (*ring)[i * 32];
+            const geometry::Point d{p.x - c.x, p.y - c.y}, axis = i == 0 ? u : v;
+            const double along = dot(d, axis);
+            if (along <= tol || std::hypot(d.x - along * axis.x, d.y - along * axis.y) > tol) return std::nullopt;
+            axes[i] = along / ellipseScale();
+        }
+        return TurnedShape{TurnedShape::Ellipse, c, axes[0], axes[1], angle};
+    }
+    if (ring->size() != 5) return std::nullopt;
+    double sides[4];
+    for (int i = 0; i < 4; ++i) {
+        const geometry::Point e{(*ring)[i + 1].x - (*ring)[i].x, (*ring)[i + 1].y - (*ring)[i].y};
+        const geometry::Point along = i % 2 == 0 ? u : v, across = i % 2 == 0 ? v : u;
+        if (std::abs(dot(e, across)) > tol) return std::nullopt;
+        sides[i] = std::abs(dot(e, along));
+    }
+    if (*std::min_element(sides, sides + 4) <= tol) return std::nullopt;
+    if (shape == "square" && std::abs(sides[0] - sides[1]) > tol) return std::nullopt;
+    return TurnedShape{shape == "square" ? TurnedShape::Square : TurnedShape::Rectangle, c, sides[0], sides[1], angle};
+}
+
+double angleDegrees(double radians) {
+    constexpr double pi = 3.14159265358979323846;
+    double d = std::remainder(radians * 180 / pi, 360.0);
+    d = std::round(d * 1e9) / 1e9;  // 30, not 29.999999999999996
+    return d == 0 ? 0 : d;          // and never -0
 }
 
 }  // namespace detail

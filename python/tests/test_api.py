@@ -11,7 +11,7 @@ SHIFTED = {"type": "Polygon", "coordinates": [[[5, 5], [15, 5], [15, 15], [5, 15
 
 
 def test_versions():
-    assert wa.spec_version == "1.0"
+    assert wa.spec_version == "1.1"
     assert wa.__version__
 
 
@@ -29,7 +29,7 @@ def test_read_inspect_write():
     assert f.geometry.is_area
     assert [(i.code, i.path) for i in doc.issues] == [("feature-skipped", "/layers/0/features/1/geometry")]
     out = json.loads(doc.to_json())
-    assert out["wsiAnnotations"]["version"] == "1.0"
+    assert out["wsiAnnotations"]["version"] == "1.1"
     assert out["wsiAnnotations"]["writer"]["name"] == "wsiannotations"
 
 

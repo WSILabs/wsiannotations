@@ -205,11 +205,28 @@ std::set<size_t> unclosedRings(const Json& props) {
 }
 
 bool known(const std::string& key, std::initializer_list<const char*> more) {
-    for (const char* k : {"name", "classification", "color", "type", "arrowhead", "shape", "radius", "unclosed"})
+    for (const char* k : {"name", "classification", "color", "type", "arrowhead", "shape", "radius", "angle", "unclosed"})
         if (key == k) return true;
     for (const char* k : more)
         if (key == k) return true;
     return false;
+}
+
+// The shape hint a writer acts on (model.md, "Shape hints"): "ellipse" only while the ring
+// is still the model's axis-aligned ellipse, and "square" only while it isn't turned; a turned
+// shape is in turnedShape. A hint the ring no longer fits is ignored, as readers ignore it.
+std::string shapeHint(const Geometry& g, const Json& props) {
+    std::string hint = str(props.get("shape"));
+    if (hint == "ellipse" && !detail::axisEllipse(g)) hint.clear();
+    if (hint == "square" && yyjson_is_num(props.get("angle")) && yyjson_get_num(props.get("angle")) != 0) hint.clear();
+    return hint;
+}
+
+// The turned ellipse, rectangle or square the angle hint (1.1) says the feature is, when it fits.
+std::optional<detail::TurnedShape> turnedShape(const Geometry& g, const Json& props) {
+    yyjson_val* a = props.get("angle");
+    if (!yyjson_is_num(a)) return std::nullopt;
+    return detail::turnedShape(g, str(props.get("shape")), yyjson_get_num(a));
 }
 
 // The formats' own blocks (formats.hpp): each kept for writing that format again.
@@ -552,7 +569,8 @@ FormatWriteResult writeAperio(const Document& input) {
             yyjson_val* kept = props.get("aperio");
             const std::string name = str(props.get("name"));
             const std::string type = str(props.get("type"));
-            const std::string hint = str(props.get("shape"));
+            const std::string hint = shapeHint(f.geometry, props);
+            const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
             const bool circle = yyjson_is_num(props.get("radius"));
             std::vector<std::pair<std::string, std::string>> extra;
             if (const std::string d = str(props.get("description")); !d.empty()) extra.push_back({"Description", d});
@@ -568,6 +586,7 @@ FormatWriteResult writeAperio(const Document& input) {
             if (f.geometry.parts.size() > 1)
                 drop(f.id, "multipart", std::to_string(f.geometry.parts.size()) + " parts written as separate regions");
             if (hint == "square") drop(f.id, "shape hint", "Aperio has no square: written as a rectangle");
+            if (turned) drop(f.id, "shape hint", "Aperio has no turned shapes: written as a polygon");
             if (hint == "spline") drop(f.id, "shape hint", "Aperio has no spline: written as the polygon through its points");
             if (circle) drop(f.id, "shape hint", "Aperio has no circle: written as an ellipse, read back with the ellipse hint");
             const std::set<size_t> unclosed = unclosedRings(props);
@@ -718,7 +737,8 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
             yyjson_val* kept = props.get("ndpa");
             yyjson_val* keptAnn = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "annotation") : nullptr;
             const std::string type = str(props.get("type"));
-            const std::string hint = str(props.get("shape"));
+            const std::string hint = shapeHint(f.geometry, props);
+            const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
             const bool circle = yyjson_is_num(props.get("radius"));
             const Rgb color = featureColor(doc, l, props).rgb;
             if (const auto others = otherProperties(props, {"ndpa", "negative", "description"}); !others.empty())
@@ -872,6 +892,7 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
                 }
                 case Kind::Freehand: {
                     if (!lines && hint == "ellipse") drop(f.id, "shape hint", "NDPA has no ellipse: written as a freehand polygon");
+                    if (turned) drop(f.id, "shape hint", "NDPA has no turned shapes: written as a freehand polygon");
                     if (!lines && hint == "spline")
                         drop(f.id, "shape hint", "NDPA has no spline: written as the polygon through its points");
                     if (lines && (type == "arrow" || type == "measure"))
@@ -1001,7 +1022,8 @@ FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
         yyjson_val* kept = props.get("asap");
         yyjson_val* keptAttrs = yyjson_is_obj(kept) ? yyjson_obj_get(kept, "attributes") : nullptr;
         const std::string type = str(props.get("type"));
-        const std::string hint = str(props.get("shape"));
+        const std::string hint = shapeHint(f.geometry, props);
+        const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
         const std::string group = groupOf[it.layer].empty() ? "None" : groupOf[it.layer];
         // Its color: grouped, ASAP draws the group's, so the feature's own goes in Color only to
         // keep it (reported if it differs from the layer's); ungrouped, its own or the layer's.
@@ -1073,6 +1095,7 @@ FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
                 std::string t = hint == "spline" ? "Spline" : rect && (was == "Rectangle" || was.empty()) ? "Rectangle" : "Polygon";
                 if (hint == "ellipse" || hint == "square" || yyjson_is_num(props.get("radius")))
                     drop(f.id, "shape hint", "ASAP has no ellipse, circle or square: written as a polygon");
+                if (turned) drop(f.id, "shape hint", "ASAP has no turned shapes: written as a polygon");
                 shapes.push_back({t, outline});
             }
         }
@@ -1456,7 +1479,8 @@ FormatWriteResult writeHistomicstk(const Document& input) {
             yyjson_val* kept = props.get("histomicstk");
             if (!yyjson_is_obj(kept)) kept = nullptr;
             const std::string type = str(props.get("type"));
-            const std::string hint = str(props.get("shape"));
+            const std::string hint = shapeHint(f.geometry, props);
+            const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
             const bool circle = yyjson_is_num(props.get("radius"));
             const std::string name = str(props.get("name"));
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
@@ -1541,6 +1565,15 @@ FormatWriteResult writeHistomicstk(const Document& input) {
                             put(md, el, "type", yyjson_mut_str(md, "circle"));
                             put(md, el, "center", dsaPoint(md, {cx, cy}));
                             put(md, el, "radius", jnum(md, yyjson_get_num(props.get("radius"))));
+                        } else if (turned) {
+                            // Turned as large_image turns them: rotation in radians, +x toward +y.
+                            const bool ellipse = turned->kind == detail::TurnedShape::Ellipse;
+                            const double full = ellipse ? 2 : 1;
+                            put(md, el, "type", yyjson_mut_str(md, ellipse ? "ellipse" : "rectangle"));
+                            put(md, el, "center", dsaPoint(md, turned->center));
+                            put(md, el, "width", jnum(md, turned->a * full));
+                            put(md, el, "height", jnum(md, turned->b * full));
+                            put(md, el, "rotation", jnum(md, turned->angle * 3.14159265358979323846 / 180));
                         } else if (part.size() == 1 && hint == "ellipse") {
                             put(md, el, "type", yyjson_mut_str(md, "ellipse"));
                             put(md, el, "center", dsaPoint(md, {cx, cy}));
@@ -2110,7 +2143,8 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
             yyjson_val* cls = props.get("classification");
             const std::string className = str(yyjson_is_obj(cls) ? yyjson_obj_get(cls, "name") : nullptr);
             const std::string type = str(props.get("type"));
-            const std::string hint = str(props.get("shape"));
+            const std::string hint = shapeHint(f.geometry, props);
+            const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
             const bool circle = yyjson_is_num(props.get("radius"));
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
             if (!str(props.get("name")).empty()) count("names", "DICOM annotations have no names");
@@ -2171,6 +2205,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
                         gt = "RECTANGLE";
                         pts = outer;
                     } else {
+                        if (turned) count("shape hint", "turned ellipses and rectangles written as polygons");
                         gt = "POLYGON";
                         pts = outer;
                     }

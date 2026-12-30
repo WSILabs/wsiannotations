@@ -265,7 +265,7 @@ TEST_CASE("the writer's form") {
     c.color = {1, 2, 3};
     d.classes.push_back(c);
     const std::string out = writeJson(d);
-    CHECK(out.find(R"("wsiAnnotations":{"version":"1.0","writer":{"name":"wsiannotations")") == 1);
+    CHECK(out.find(R"("wsiAnnotations":{"version":"1.1","writer":{"name":"wsiannotations")") == 1);
     CHECK(out.find(R"("color":"#ff0000","fillOpacity":0.3,"strokeWidth":2,"opacity":1,"visible":true,"type":"canvas")") !=
           std::string::npos);
     CHECK(out.find(R"("locked")") == std::string::npos);  // only when true
@@ -677,7 +677,9 @@ TEST_CASE("HistomicsTK: a rotated rectangle turns as large_image turns it (y dow
     // The top-left corner (-1, -1) turned +90 degrees: x' = -y, y' = x, so (1, -1).
     CHECK(ring[0].x == doctest::Approx(1));
     CHECK(ring[0].y == doctest::Approx(-1));
-    CHECK(r.document.layers[0].features[0].properties.find("shape") == std::string::npos);  // not axis-aligned
+    // Not axis-aligned: a square turned 90 degrees (1.1).
+    CHECK(r.document.layers[0].features[0].properties.find(R"("shape":"square")") != std::string::npos);
+    CHECK(r.document.layers[0].features[0].properties.find(R"("angle":90)") != std::string::npos);
 }
 
 TEST_CASE("BioImagene: detected apart from Aperio; a negative pen inside a region is its hole; rulers measure") {
@@ -1390,4 +1392,139 @@ TEST_CASE("Canonical JSON: the compact writer's bytes are the tree writer's") {
                              .document;
     sameBothWays(d, "awkward");
     sameBothWays(Document{}, "empty");
+}
+
+// ---- the angle hint (1.1) -----------------------------------------------------------------
+
+namespace {
+
+// The model's ellipse turned `deg` degrees about its center (+x toward +y), as GeoJSON.
+std::string turnedEllipse(double cx, double cy, double rx, double ry, double deg) {
+    const double pi = 3.14159265358979323846, t = deg * pi / 180;
+    const double k = std::sqrt(2 * pi / (128 * std::sin(2 * pi / 128)));
+    std::string s = R"({"type":"Polygon","coordinates":[[)";
+    for (int i = 0; i <= 128; ++i) {
+        const double a = 2 * pi * (i % 128) / 128, x = std::cos(a) * rx * k, y = std::sin(a) * ry * k;
+        if (i) s += ",";
+        s += "[" + std::to_string(cx + x * std::cos(t) - y * std::sin(t)) + "," +
+             std::to_string(cy + x * std::sin(t) + y * std::cos(t)) + "]";
+    }
+    return s + "]]}";
+}
+
+// A w by h rectangle turned `deg` degrees, its first side (positions 0 to 1) the w one.
+std::string turnedRectangle(double cx, double cy, double w, double h, double deg) {
+    const double t = deg * 3.14159265358979323846 / 180;
+    const double corners[5][2] = {{-w / 2, -h / 2}, {w / 2, -h / 2}, {w / 2, h / 2}, {-w / 2, h / 2}, {-w / 2, -h / 2}};
+    std::string s = R"({"type":"Polygon","coordinates":[[)";
+    for (int i = 0; i < 5; ++i) {
+        const double x = corners[i][0], y = corners[i][1];
+        if (i) s += ",";
+        s += "[" + std::to_string(cx + x * std::cos(t) - y * std::sin(t)) + "," +
+             std::to_string(cy + x * std::sin(t) + y * std::cos(t)) + "]";
+    }
+    return s + "]]}";
+}
+
+bool dropped(const FormatWriteResult& w, const std::string& text) {
+    for (const Drop& d : w.drops)
+        if (d.detail.find(text) != std::string::npos) return true;
+    return false;
+}
+
+}  // namespace
+
+TEST_CASE("angle (1.1): a whole turn more or less is the same angle, and no turn is no hint") {
+    auto angle = [](const std::string& value) {
+        auto r = read(doc(feature(R"("a")", R"({"angle":)" + value + "}")));
+        return std::make_pair(onlyFeature(r).properties, r.issues.size());
+    };
+    CHECK(angle("30") == std::make_pair(std::string(R"({"angle":30})"), size_t(0)));
+    CHECK(angle("-179.5") == std::make_pair(std::string(R"({"angle":-179.5})"), size_t(0)));
+    CHECK(angle("380") == std::make_pair(std::string(R"({"angle":20})"), size_t(1)));
+    CHECK(angle("-190") == std::make_pair(std::string(R"({"angle":170})"), size_t(1)));
+    CHECK(angle(R"("45")") == std::make_pair(std::string(R"({"angle":45})"), size_t(1)));
+    CHECK(angle("0") == std::make_pair(std::string("{}"), size_t(0)));  // left out, as writers do
+    CHECK(angle("-720") == std::make_pair(std::string("{}"), size_t(1)));
+    CHECK(angle(R"("0")") == std::make_pair(std::string("{}"), size_t(1)));
+    CHECK(angle(R"("north")") == std::make_pair(std::string("{}"), size_t(1)));
+}
+
+TEST_CASE("angle (1.1): writers act on a turned shape, and on an ellipse hint, only where the ring fits") {
+    auto one = [](const std::string& props, const std::string& geom) {
+        return readJson(doc(feature(R"("a")", props, geom))).document;
+    };
+    const std::string ellipse30 = turnedEllipse(500, 400, 120, 40, 30);
+
+    // A turned ellipse: Aperio, NDPA and ASAP have no turned shapes, and say so.
+    const Document turned = one(R"({"shape":"ellipse","angle":30})", ellipse30);
+    const FormatWriteResult aperio = writeAperio(turned);
+    CHECK(aperio.text.find(R"(Type="0")") != std::string::npos);  // freehand, not an ellipse in its box
+    CHECK(aperio.text.find(R"(Type="2")") == std::string::npos);
+    CHECK(dropped(aperio, "Aperio has no turned shapes"));
+    CHECK(dropped(writeAsap(turned), "ASAP has no turned shapes"));
+
+    // The same ring with only the axis-aligned hint: the hint doesn't fit, so it's a polygon,
+    // without a word about turned shapes.
+    const FormatWriteResult plain = writeAperio(one(R"({"shape":"ellipse"})", ellipse30));
+    CHECK(plain.text.find(R"(Type="2")") == std::string::npos);
+    CHECK_FALSE(dropped(plain, "turned"));
+
+    // An angle that doesn't fit its ring is ignored too.
+    const FormatWriteResult wrong = writeAperio(one(R"({"shape":"ellipse","angle":40})", ellipse30));
+    CHECK(wrong.text.find(R"(Type="2")") == std::string::npos);
+    CHECK_FALSE(dropped(wrong, "turned"));
+
+    // And an axis-aligned ellipse is still Aperio's ellipse.
+    CHECK(writeAperio(one(R"({"shape":"ellipse"})", turnedEllipse(500, 400, 120, 40, 0))).text.find(R"(Type="2")") !=
+          std::string::npos);
+}
+
+TEST_CASE("angle (1.1): HistomicsTK's turned ellipses, rectangles and squares come and go with it") {
+    const std::string in =
+        R"({"elements":[{"type":"ellipse","center":[500,400,0],"width":240,"height":80,"rotation":0.5235987755982988},)"
+        R"({"type":"rectangle","center":[200,300,0],"width":100,"height":40,"rotation":-0.7853981633974483},)"
+        R"({"type":"rectangle","center":[800,300,0],"width":50,"height":50,"rotation":1.5707963267948966},)"
+        R"({"type":"ellipse","center":[100,100,0],"width":20,"height":10}]})";
+    const ReadResult r = readAnnotations(in);
+    const auto& fs = r.document.layers[0].features;
+    REQUIRE(fs.size() == 4);
+    CHECK(fs[0].properties.find(R"("shape":"ellipse")") != std::string::npos);
+    CHECK(fs[0].properties.find(R"("angle":30)") != std::string::npos);
+    CHECK(fs[1].properties.find(R"("shape")") == std::string::npos);
+    CHECK(fs[1].properties.find(R"("angle":-45)") != std::string::npos);
+    CHECK(fs[2].properties.find(R"("shape":"square")") != std::string::npos);
+    CHECK(fs[2].properties.find(R"("angle":90)") != std::string::npos);
+    CHECK(fs[3].properties.find(R"("angle")") == std::string::npos);  // not turned: no hint
+
+    // Through canonical JSON, which keeps the angle and drops what the reader kept of the
+    // elements, back to HistomicsTK: each written turned, from the angle.
+    Document doc = readJson(writeJson(r.document)).document;
+    for (auto& f : doc.layers[0].features) {
+        yyjson_doc* p = yyjson_read(f.properties.data(), f.properties.size(), 0);
+        yyjson_mut_doc* m = yyjson_doc_mut_copy(p, nullptr);
+        yyjson_mut_obj_remove_key(yyjson_mut_doc_get_root(m), "histomicstk");
+        char* s = yyjson_mut_write(m, 0, nullptr);
+        f.properties = s;
+        std::free(s);
+        yyjson_mut_doc_free(m);
+        yyjson_doc_free(p);
+    }
+    const FormatWriteResult w = writeHistomicstk(doc);
+    CHECK_FALSE(dropped(w, "turned"));
+    const ReadResult back = readAnnotations(w.text);
+    const auto& bs = back.document.layers[0].features;
+    REQUIRE(bs.size() == 4);
+    for (size_t i = 0; i < 4; ++i) {
+        INFO("feature " << i);
+        const auto& a = fs[i].geometry.parts[0][0];
+        const auto& b = bs[i].geometry.parts[0][0];
+        REQUIRE(a.size() == b.size());
+        for (size_t j = 0; j < a.size(); ++j) {
+            CHECK(b[j].x == doctest::Approx(a[j].x).epsilon(1e-9));
+            CHECK(b[j].y == doctest::Approx(a[j].y).epsilon(1e-9));
+        }
+    }
+    CHECK(w.text.find(R"("type": "ellipse")") != std::string::npos);  // (written pretty)
+    CHECK(w.text.find(R"("rotation": 0.523598775598)") != std::string::npos);
 }

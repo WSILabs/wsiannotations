@@ -1102,7 +1102,7 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
             const bool hasCenter = dsaPoint(yyjson_obj_get(e, "center"), &center, &nonzeroZ);
             const double rotation = dsaNumber(e, "rotation", 0);
             std::string hint;
-            double radius = -1;
+            double radius = -1, angle = 0;  // angle: the hint for a turned ellipse or rectangle (1.1)
             bool ok = true;
             if ((type == "point" || type == "text") && hasCenter) {
                 f.geometry = makeGeometry(GeometryType::Point, {{center}});
@@ -1125,7 +1125,8 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
                     f.geometry = makeGeometry(
                         GeometryType::Polygon,
                         {rotated({{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}}, center.x, center.y, rotation)});
-                    if (rotation == 0 && w == h && type == "rectangle") hint = "square";
+                    angle = detail::angleDegrees(rotation);
+                    if ((rotation == 0 || angle != 0) && w == h && type == "rectangle") hint = "square";
                 }
             } else if (type == "ellipse" && hasCenter) {
                 const double w = dsaNumber(e, "width", -1), h = dsaNumber(e, "height", -1);
@@ -1133,7 +1134,8 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
                 if (ok) {
                     f.geometry = makeGeometry(GeometryType::Polygon,
                                               {rotated(ellipseRing(center.x, center.y, w / 2, h / 2), center.x, center.y, rotation)});
-                    if (rotation == 0) hint = "ellipse";
+                    angle = detail::angleDegrees(rotation);
+                    if (rotation == 0 || angle != 0) hint = "ellipse";
                 }
             } else if (type == "polyline") {
                 geometry::Ring pts;
@@ -1189,6 +1191,7 @@ ReadResult readHistomicstk(std::string_view json, const ReadOptions& options) {
                 props.add("strokeWidth", number(yyjson_get_num(lw)));
             if (radius > 0) props.add("radius", number(radius));
             if (!hint.empty()) props.str("shape", hint);
+            if (angle != 0) props.add("angle", number(angle));
             // The element as it was, but its coordinates.
             Obj kept;
             yyjson_obj_foreach(e, i, max, k, v) {

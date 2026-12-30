@@ -1,6 +1,7 @@
 // Helpers the readers (formats.cpp) and writers (writers.cpp) share. Not public API.
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include "wsiannotations/document.hpp"
@@ -27,6 +28,28 @@ inline char asciiUpper(unsigned char c) { return char(c >= 'a' && c <= 'z' ? c -
 // The model's ellipse (model.md, "Shape hints"): 128 segments from east, clockwise on screen
 // (y down), scaled so the polygon's area is the true ellipse's, closed.
 geometry::Ring ellipseRing(double cx, double cy, double rx, double ry);
+
+// The axis-aligned ellipse hint (shape "ellipse", no angle) fits the geometry: one closed
+// ring of 129 positions, positions 0 and 32 the bounding box's east and south points
+// (model.md, "Shape hints"). Writers act on the hint only when it fits.
+bool axisEllipse(const Geometry& g);
+
+// A turned ellipse, rectangle or square whose angle hint (1.1) fits the geometry:
+// `angle` degrees, from +x toward +y; u = (cos, sin) of it, v = (-sin, cos). An ellipse's a
+// and b are its true semi-axes along u and v (its ring lies ellipseScale outside them); a
+// rectangle's are its full sides along u (positions 0 to 1) and v.
+struct TurnedShape {
+    enum Kind { Ellipse, Rectangle, Square } kind;
+    geometry::Point center;
+    double a, b, angle;
+};
+// The shape's `shape` hint ("ellipse", "square" or none, for a rectangle) and its angle; a
+// value when the angle isn't 0 and fits, model.md's rule.
+std::optional<TurnedShape> turnedShape(const Geometry& g, const std::string& shape, double angle);
+
+// The angle hint written for a shape turned `radians`: degrees, wrapped to -180..180, with
+// the noise of the conversion rounded off; 0 for no hint.
+double angleDegrees(double radians);
 
 // A ring turned by `rotation` radians about (cx, cy), as large_image turns them (in pixel
 // coordinates, y down: positive turns +x toward +y).
