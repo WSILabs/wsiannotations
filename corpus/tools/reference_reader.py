@@ -631,11 +631,12 @@ def dicom_key(tag):
 
 
 def float32(x):
-    """The shortest decimal that reads back as the same float32 (20.4, not 20.3999996)."""
+    """The shortest decimal that reads back as the same float32 (20.4, not 20.3999996), the
+    nearest of those, and on an exact tie the even one (2575.53125 is 2575.5312)."""
     import struct
     if not math.isfinite(x):
         return x
-    for p in range(6, 10):
+    for p in range(1, 10):
         s = f"{x:.{p}g}"
         if struct.unpack("<f", struct.pack("<f", float(s)))[0] == x:
             return float(s)

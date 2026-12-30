@@ -38,3 +38,23 @@ TEST_CASE("a short decimal read as a double and narrowed is the float strtof rea
     CHECK(float(detail::cStrtod("16777217", nullptr)) == 16777216.0f);
     CHECK(float(detail::cStrtod("20.4", nullptr)) == 20.4f);
 }
+
+// DICOM floats are read as their shortest decimal (dicom.cpp), the same on every runtime.
+TEST_CASE("a float's shortest decimal reads back, the nearest, ties to even") {
+    CHECK(detail::shortestFloat(20.4f) == 20.4);
+    CHECK(detail::shortestFloat(0.1f) == 0.1);
+    CHECK(detail::shortestFloat(16777216.0f) == 16777216.0);
+    // Exactly halfway between 2575.5312 and 2575.5313, both of which read back as it.
+    // msvcrt.dll's printf("%.8g") gives 2575.5313.
+    CHECK(detail::shortestFloat(2575.53125f) == 2575.5312);
+    CHECK(detail::shortestFloat(1234.5625f) == 1234.5625);
+    std::mt19937 rng(20261230);
+    for (int i = 0; i < 200000; ++i) {
+        uint32_t bits = rng();
+        float x;
+        std::memcpy(&x, &bits, 4);
+        if (!std::isfinite(x)) continue;
+        const double d = detail::shortestFloat(x);
+        if (float(d) != x) FAIL_CHECK(bits << ": " << d << " doesn't read back");
+    }
+}
