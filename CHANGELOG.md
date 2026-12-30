@@ -4,6 +4,15 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.7 (unreleased)
+
+**DICOM: index lists that count points are read.** In a group of several polylines or
+polygons, the index list gives where each one's coordinates start, counted in values (x and
+y each one). ALOVAS (NCKU SmileLAB) counts points instead, and its multi-polygon groups were
+skipped as having a bad index. A list that's bad as values but fits exactly as points is now
+read as points, with an `index-unit` warning. All 35 annotation objects of the 2025 WG-26
+Pathology Connectathon now read, and three of them are in the corpus.
+
 ## 0.1.6 (2026-12-26)
 
 **Geometry: no more slivers crossing themselves** (#83). Where an offset or a boolean leaves a

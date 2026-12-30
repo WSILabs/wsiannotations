@@ -1,0 +1,387 @@
+{
+  "wsiAnnotations": {
+    "version": "1.0"
+  },
+  "classes": [
+    {
+      "name": "Unknown",
+      "category": {
+        "scheme": "SCT",
+        "value": "261665006",
+        "meaning": "Unknown"
+      },
+      "code": {
+        "scheme": "SCT",
+        "value": "261665006",
+        "meaning": "Unknown"
+      }
+    }
+  ],
+  "dicom": {
+    "SpecificCharacterSet": "ISO_IR 192",
+    "SOPClassUID": "1.2.840.10008.5.1.4.1.1.91.1",
+    "SOPInstanceUID": "2.25.1630902284409856820585496611407470573",
+    "StudyInstanceUID": "2.25.60100757993089811094938395363968277449",
+    "SeriesInstanceUID": "2.25.54271635397951722112913634823281130891",
+    "Modality": "ANN",
+    "Manufacturer": "3DHISTECH Kft.",
+    "ManufacturerModelName": "Unknown",
+    "SoftwareVersions": "Unknown\\2.8.0.233020\\fo-5.1.1.213974",
+    "SeriesNumber": "5008",
+    "InstanceNumber": "1",
+    "ContentLabel": "UNKNOWN",
+    "ContentDescription": "",
+    "ContentCreatorName": "",
+    "ContentDate": "20250417",
+    "ContentTime": "152538",
+    "AnnotationCoordinateType": "2D",
+    "PixelOriginInterpretation": "VOLUME",
+    "PatientName": "25SP_3DHISTECH^NOLIS_BF_SMALL",
+    "PatientID": "95369d6b1530df5c",
+    "StudyID": "NOLIS_BF_SMALL",
+    "ReferencedSeriesSequence": [
+      {
+        "ReferencedInstanceSequence": [
+          {
+            "ReferencedSOPClassUID": "1.2.840.10008.5.1.4.1.1.77.1.6",
+            "ReferencedSOPInstanceUID": "2.25.39902421751923439021638733819645845815"
+          }
+        ],
+        "SeriesInstanceUID": "2.25.158187031869154201469676477329991759691"
+      }
+    ],
+    "ReferencedImageSequence": [
+      {
+        "ReferencedSOPClassUID": "1.2.840.10008.5.1.4.1.1.77.1.6",
+        "ReferencedSOPInstanceUID": "2.25.39902421751923439021638733819645845815"
+      }
+    ],
+    "specimen": {
+      "00200060": {
+        "vr": "CS"
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "dicom_1",
+      "name": "1407.1 µm",
+      "color": "#5b00ff",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
+      "dicom": {
+        "group": {
+          "AnnotationGroupNumber": 1,
+          "RecommendedDisplayCIELabValue": [
+            21170,
+            53249,
+            5178
+          ],
+          "AnnotationGroupUID": "2.25.106568684619618262491989376409891886387",
+          "AnnotationGroupLabel": "1407.1 µm",
+          "NumberOfAnnotations": 1,
+          "AnnotationAppliesToAllOpticalPaths": "YES",
+          "GraphicType": "POLYLINE"
+        },
+        "measurements": [
+          {
+            "MeasurementUnitsCodeSequence": [
+              {
+                "CodeValue": "um",
+                "CodingSchemeDesignator": "UCUM",
+                "CodeMeaning": "micrometer"
+              }
+            ],
+            "ConceptNameCodeSequence": [
+              {
+                "CodeValue": "410668003",
+                "CodingSchemeDesignator": "SCT",
+                "CodeMeaning": "Length"
+              }
+            ]
+          }
+        ]
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "dicom_1_1",
+            "geometry": {
+              "type": "LineString",
+              "coordinates": [
+                [
+                  38514.0,
+                  11051.0
+                ],
+                [
+                  36938.0,
+                  7579.0
+                ]
+              ]
+            },
+            "properties": {
+              "classification": {
+                "name": "Unknown"
+              },
+              "dicom": {
+                "measurements": {
+                  "Length": 1407.1588
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "dicom_2",
+      "name": "Annotation 1",
+      "color": "#5b00ff",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
+      "dicom": {
+        "group": {
+          "AnnotationGroupNumber": 2,
+          "RecommendedDisplayCIELabValue": [
+            21170,
+            53249,
+            5178
+          ],
+          "AnnotationGroupUID": "2.25.187794124993853107559624188473361871204",
+          "AnnotationGroupLabel": "Annotation 1",
+          "NumberOfAnnotations": 1,
+          "AnnotationAppliesToAllOpticalPaths": "YES",
+          "GraphicType": "POLYGON"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "dicom_2_1",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    28740.0,
+                    7871.0
+                  ],
+                  [
+                    28777.0,
+                    8235.0
+                  ],
+                  [
+                    28886.0,
+                    8583.0
+                  ],
+                  [
+                    29063.0,
+                    8900.0
+                  ],
+                  [
+                    29300.0,
+                    9172.0
+                  ],
+                  [
+                    29586.0,
+                    9387.0
+                  ],
+                  [
+                    29909.0,
+                    9536.0
+                  ],
+                  [
+                    30255.0,
+                    9612.0
+                  ],
+                  [
+                    30609.0,
+                    9612.0
+                  ],
+                  [
+                    30955.0,
+                    9536.0
+                  ],
+                  [
+                    31278.0,
+                    9387.0
+                  ],
+                  [
+                    31564.0,
+                    9172.0
+                  ],
+                  [
+                    31801.0,
+                    8900.0
+                  ],
+                  [
+                    31978.0,
+                    8583.0
+                  ],
+                  [
+                    32087.0,
+                    8235.0
+                  ],
+                  [
+                    32124.0,
+                    7871.0
+                  ],
+                  [
+                    32087.0,
+                    7507.0
+                  ],
+                  [
+                    31978.0,
+                    7159.0
+                  ],
+                  [
+                    31801.0,
+                    6842.0
+                  ],
+                  [
+                    31564.0,
+                    6570.0
+                  ],
+                  [
+                    31278.0,
+                    6355.0
+                  ],
+                  [
+                    30955.0,
+                    6206.0
+                  ],
+                  [
+                    30609.0,
+                    6130.0
+                  ],
+                  [
+                    30255.0,
+                    6130.0
+                  ],
+                  [
+                    29909.0,
+                    6206.0
+                  ],
+                  [
+                    29586.0,
+                    6355.0
+                  ],
+                  [
+                    29300.0,
+                    6570.0
+                  ],
+                  [
+                    29063.0,
+                    6842.0
+                  ],
+                  [
+                    28886.0,
+                    7159.0
+                  ],
+                  [
+                    28777.0,
+                    7507.0
+                  ],
+                  [
+                    28740.0,
+                    7871.0
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "classification": {
+                "name": "Unknown"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "dicom_3",
+      "name": "Annotation 2",
+      "color": "#5b00ff",
+      "fillOpacity": 0.0,
+      "strokeWidth": 2,
+      "opacity": 1,
+      "visible": true,
+      "type": "canvas",
+      "provenance": {
+        "method": "manual"
+      },
+      "dicom": {
+        "group": {
+          "AnnotationGroupNumber": 3,
+          "RecommendedDisplayCIELabValue": [
+            21170,
+            53249,
+            5178
+          ],
+          "AnnotationGroupUID": "2.25.188276713114657764671512825585961994122",
+          "AnnotationGroupLabel": "Annotation 2",
+          "NumberOfAnnotations": 1,
+          "AnnotationAppliesToAllOpticalPaths": "YES",
+          "GraphicType": "POLYGON"
+        }
+      },
+      "features": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "id": "dicom_3_1",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    22467.0,
+                    9329.0
+                  ],
+                  [
+                    22467.0,
+                    5945.0
+                  ],
+                  [
+                    17215.0,
+                    5945.0
+                  ],
+                  [
+                    17215.0,
+                    9329.0
+                  ],
+                  [
+                    22467.0,
+                    9329.0
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "classification": {
+                "name": "Unknown"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

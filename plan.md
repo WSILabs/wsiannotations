@@ -473,13 +473,12 @@ tick them off here.
       bugs, all fixed: open and closed rings in Aperio (the `unclosed` hint), Aperio's
       Description column, holes dropped in ASAP and NDPA (now polygons of their own, or
       left out with `skip_negative`), and self-crossing polygons QuPath refuses.
-- [ ] **DICOM annotations from other tools** (optional): the WG-26 connectathons' `ANN`
-      objects, which the 2024 requirements say are made public after each event but which
-      aren't posted anywhere we found. Creators in 2024: 3DHISTECH, AIRAMatrix, Emory,
-      Gestalt, Google, identify.bio, IDC, NTUNHS, Pramana, Techcyte; in 2025 also Aiforia,
-      AIxMed, BMD, caMicroscope, DKFZ, Hologic, PathPresenter, Radical, Roche, Visiopharm,
-      Voicebrook and others. Asking WG-26 (or a contact at one of them) for the released
-      set would give `corpus/formats/dicom/` files from many writers.
+- [x] **DICOM annotations from other tools:** the 2025 WG-26 Pathology Connectathon's set is
+      on NEMA's FTP server under CC BY 4.0 (found 2026-12-29). Its 35 `ANN` objects, from
+      5 writers, all read once ALOVAS's point-counted index lists were (`index-unit`); three
+      are in `corpus/formats/dicom/`. Still to look at: the 2024 objects
+      (`WG26Connectathon2024/annotations-only/`: AIRAMatrix, Emory, Gestalt, Google,
+      identify.bio, IDC, NTUNHS, Pramana, Techcyte), whose terms we haven't seen.
 - [x] **The project's license:** PolyForm Noncommercial 1.0.0, with commercial licenses
       from Toby C. Cornish (decided 2026-12-07, for every WSILabs repository:
       [LICENSING.md](https://github.com/WSILabs/.github/blob/main/LICENSING.md)). From
