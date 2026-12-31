@@ -4,6 +4,14 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
+## 0.1.9 (unreleased)
+
+**Writers use the radius hint only while the ring is round.** Like the ellipse and `angle`
+hints, a `radius` whose ring is no longer a round 129-position ring (or 33, older circles) is
+ignored, and the shape written as the polygon it is. Before, any `radius` was taken as a
+circle: Aperio wrote it as an ellipse in the ring's box, HistomicsTK as a circle of the
+hint's radius.
+
 ## 0.1.8 (2026-12-30)
 
 **Spec 1.1: the `angle` hint.** A turned ellipse, rectangle or square keeps its polygon,

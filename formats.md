@@ -11,8 +11,8 @@ recompute (Aperio's stored Length and Area). Readers map everything a format has
 canonical meaning in `properties`.
 
 **Shape hints are used only where they fit** (model.md, "Shape hints"): an ellipse hint
-whose ring is no longer the model's axis-aligned ellipse, or an `angle` (1.1) its ring
-doesn't fit, is ignored, and the shape written as the polygon it is. A turned ellipse,
+whose ring is no longer the model's axis-aligned ellipse, a `radius` whose ring is no longer
+round, or an `angle` (1.1) its ring doesn't fit, is ignored, and the shape written as the polygon it is. A turned ellipse,
 rectangle or square goes out turned to HistomicsTK and DICOM; formats with no turned shapes
 (Aperio, NDPA, ASAP) write it as a polygon and report the `shape hint`.
 

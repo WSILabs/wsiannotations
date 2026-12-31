@@ -1481,6 +1481,28 @@ TEST_CASE("angle (1.1): writers act on a turned shape, and on an ellipse hint, o
           std::string::npos);
 }
 
+TEST_CASE("writers act on the radius hint only while the ring is round") {
+    auto one = [](const std::string& geom) {
+        return readJson(doc(feature(R"("a")", R"({"radius":80})", geom))).document;
+    };
+    // A round ring: Aperio's ellipse in its box, HistomicsTK's circle.
+    const Document round = one(turnedEllipse(500, 400, 80, 80, 0));
+    const FormatWriteResult aperio = writeAperio(round);
+    CHECK(aperio.text.find(R"(Type="2")") != std::string::npos);
+    CHECK(dropped(aperio, "Aperio has no circle"));
+    CHECK(writeHistomicstk(round).text.find(R"("type": "circle")") != std::string::npos);
+    CHECK(dropped(writeAsap(round), "ASAP has no ellipse, circle or square"));
+
+    // The hint on a ring that isn't round (an ellipse, 129 positions): ignored, a polygon,
+    // without a word about circles.
+    const Document oval = one(turnedEllipse(500, 400, 120, 40, 0));
+    const FormatWriteResult flat = writeAperio(oval);
+    CHECK(flat.text.find(R"(Type="2")") == std::string::npos);
+    CHECK_FALSE(dropped(flat, "circle"));
+    CHECK(writeHistomicstk(oval).text.find(R"("type": "circle")") == std::string::npos);
+    CHECK_FALSE(dropped(writeAsap(oval), "circle"));
+}
+
 TEST_CASE("angle (1.1): HistomicsTK's turned ellipses, rectangles and squares come and go with it") {
     const std::string in =
         R"({"elements":[{"type":"ellipse","center":[500,400,0],"width":240,"height":80,"rotation":0.5235987755982988},)"

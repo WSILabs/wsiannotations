@@ -34,6 +34,10 @@ geometry::Ring ellipseRing(double cx, double cy, double rx, double ry);
 // (model.md, "Shape hints"). Writers act on the hint only when it fits.
 bool axisEllipse(const Geometry& g);
 
+// The radius hint fits the geometry: one closed ring of 129 positions (or 33, older circles),
+// every one the same distance from the bounding box's center (model.md, "Shape hints").
+bool roundCircle(const Geometry& g);
+
 // A turned ellipse, rectangle or square whose angle hint (1.1) fits the geometry:
 // `angle` degrees, from +x toward +y; u = (cos, sin) of it, v = (-sin, cos). An ellipse's a
 // and b are its true semi-axes along u and v (its ring lies ellipseScale outside them); a
