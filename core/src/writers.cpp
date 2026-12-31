@@ -222,6 +222,11 @@ std::string shapeHint(const Geometry& g, const Json& props) {
     return hint;
 }
 
+// The radius hint, while the ring is still round.
+bool circleHint(const Geometry& g, const Json& props) {
+    return yyjson_is_num(props.get("radius")) && detail::roundCircle(g);
+}
+
 // The turned ellipse, rectangle or square the angle hint (1.1) says the feature is, when it fits.
 std::optional<detail::TurnedShape> turnedShape(const Geometry& g, const Json& props) {
     yyjson_val* a = props.get("angle");
@@ -571,7 +576,7 @@ FormatWriteResult writeAperio(const Document& input) {
             const std::string type = str(props.get("type"));
             const std::string hint = shapeHint(f.geometry, props);
             const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
-            const bool circle = yyjson_is_num(props.get("radius"));
+            const bool circle = circleHint(f.geometry, props);
             std::vector<std::pair<std::string, std::string>> extra;
             if (const std::string d = str(props.get("description")); !d.empty()) extra.push_back({"Description", d});
             if (yyjson_val* c = props.get("classification"); yyjson_is_obj(c) && !str(yyjson_obj_get(c, "name")).empty())
@@ -739,7 +744,7 @@ FormatWriteResult writeNdpa(const Document& input, const std::optional<Slide>& s
             const std::string type = str(props.get("type"));
             const std::string hint = shapeHint(f.geometry, props);
             const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
-            const bool circle = yyjson_is_num(props.get("radius"));
+            const bool circle = circleHint(f.geometry, props);
             const Rgb color = featureColor(doc, l, props).rgb;
             if (const auto others = otherProperties(props, {"ndpa", "negative", "description"}); !others.empty())
                 drop(f.id, "properties", "not in NDPA: " + joined(others));
@@ -1093,7 +1098,7 @@ FormatWriteResult writeAsap(const Document& input, bool skipNegative) {
                 }
                 const std::string was = str(yyjson_is_obj(keptAttrs) ? yyjson_obj_get(keptAttrs, "Type") : nullptr);
                 std::string t = hint == "spline" ? "Spline" : rect && (was == "Rectangle" || was.empty()) ? "Rectangle" : "Polygon";
-                if (hint == "ellipse" || hint == "square" || yyjson_is_num(props.get("radius")))
+                if (hint == "ellipse" || hint == "square" || circleHint(f.geometry, props))
                     drop(f.id, "shape hint", "ASAP has no ellipse, circle or square: written as a polygon");
                 if (turned) drop(f.id, "shape hint", "ASAP has no turned shapes: written as a polygon");
                 shapes.push_back({t, outline});
@@ -1507,7 +1512,7 @@ FormatWriteResult writeHistomicstk(const Document& input) {
             const std::string type = str(props.get("type"));
             const std::string hint = shapeHint(f.geometry, props);
             const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
-            const bool circle = yyjson_is_num(props.get("radius"));
+            const bool circle = circleHint(f.geometry, props);
             const std::string name = str(props.get("name"));
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
             if (const auto others = otherProperties(props, {"histomicstk", "fillOpacity", "strokeWidth"}); !others.empty())
@@ -2171,7 +2176,7 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
             const std::string type = str(props.get("type"));
             const std::string hint = shapeHint(f.geometry, props);
             const std::optional<detail::TurnedShape> turned = turnedShape(f.geometry, props);
-            const bool circle = yyjson_is_num(props.get("radius"));
+            const bool circle = circleHint(f.geometry, props);
             for (const Extra& e : f.extra) drop(f.id, "properties", "feature key " + e.key);
             if (!str(props.get("name")).empty()) count("names", "DICOM annotations have no names");
             if (const auto others = otherProperties(props, {"dicom", "fillOpacity", "strokeWidth", "negative"});

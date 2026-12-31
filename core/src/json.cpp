@@ -1904,6 +1904,11 @@ std::string shortestNumber(double v) {
 
 bool axisEllipse(const Geometry& g) { return wsiannotations::ellipseRing(g); }
 
+bool roundCircle(const Geometry& g) {
+    size_t n = 0;
+    return wsiannotations::roundRing(g, &n) > 0;
+}
+
 std::optional<TurnedShape> turnedShape(const Geometry& g, const std::string& shape, double angle) {
     if (!(angle != 0) || !std::isfinite(angle) || (shape != "ellipse" && shape != "square" && !shape.empty()))
         return std::nullopt;
