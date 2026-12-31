@@ -1,4 +1,4 @@
-// The canonical annotation model (model.md, spec 1.0).
+// The canonical annotation model (model.md, spec 1.1).
 //
 // Known keys are typed; everything else (unknown document, layer and feature keys, and
 // the whole properties bag) is kept as raw JSON text, so it survives a round trip.
