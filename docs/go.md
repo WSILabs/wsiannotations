@@ -9,7 +9,7 @@ users need it.
 ## Installing
 
 ```
-go get github.com/wsilabs/wsiannotations@v0.1.8
+go get github.com/wsilabs/wsiannotations@v0.1.9
 ```
 
 ```go

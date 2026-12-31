@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.9 (unreleased)
+## 0.1.9 (2026-12-31)
 
 **Writers use the radius hint only while the ring is round.** Like the ellipse and `angle`
 hints, a `radius` whose ring is no longer a round 129-position ring (or 33, older circles) is
