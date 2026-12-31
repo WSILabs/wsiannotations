@@ -408,14 +408,8 @@ it, and a document can carry it in an optional `slide` block:
 
 **openscope:**
 
-- It keeps unknown feature properties, but not unknown document or layer keys.
-- It writes no `wsiAnnotations` block and no `slide` block.
-- Its `radius` check doesn't test roundness yet.
-- It doesn't re-id duplicate feature ids on read.
-- It writes QuPath's color forms in features (`[r, g, b]`, and a class color on each
-  feature's `classification`); 1.0 writes `"#rrggbb"`, and a class's color only in the
-  class list. Readers accept both.
-- It has no provenance or codes yet.
+- It writes no `slide` block.
+- It has no UI for provenance or codes yet; it keeps both and writes them back.
 
 ## Decisions
 

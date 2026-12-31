@@ -1732,11 +1732,11 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                     double t = std::atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
                     if (t > pi / 2) t -= pi;
                     else if (t <= -pi / 2) t += pi;
-                    const double a = detail::angleDegrees(t);
+                    const double deg = detail::angleDegrees(t);
                     const bool square = level(std::hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) -
                                                   std::hypot(pts[2].x - pts[1].x, pts[2].y - pts[1].y), size);
-                    if (detail::turnedShape(f.geometry, square ? "square" : "", a)) {
-                        angle = a;
+                    if (detail::turnedShape(f.geometry, square ? "square" : "", deg)) {
+                        angle = deg;
                         if (square) hint = "square";
                     }
                 }
@@ -1782,9 +1782,9 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
             }
             if (!hint.empty()) props.str("shape", hint);
             if (angle != 0) {
-                std::string a;
-                detail::appendShortest(&a, angle);
-                props.add("angle", a);
+                std::string text;
+                detail::appendShortest(&text, angle);
+                props.add("angle", text);
             }
             if (!classification.empty()) props.add("classification", classification);
             if (!measured[i].empty() || !points.empty()) {
