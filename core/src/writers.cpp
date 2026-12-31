@@ -1373,6 +1373,32 @@ bool sameRing(const geometry::Ring& a, const geometry::Ring& b) {
     return true;
 }
 
+// An ELLIPSE's points as the DICOM reader kept them (the feature's dicom.points).
+bool keptEllipse(const Json& props, geometry::Point (&ends)[4]) {
+    yyjson_val* d = props.get("dicom");
+    yyjson_val* list = yyjson_is_obj(d) ? yyjson_obj_get(d, "points") : nullptr;
+    if (!yyjson_is_arr(list) || yyjson_arr_size(list) != 4) return false;
+    for (size_t i = 0; i < 4; ++i) {
+        yyjson_val* p = yyjson_arr_get(list, i);
+        if (!yyjson_is_arr(p) || yyjson_arr_size(p) != 2 || !yyjson_is_num(yyjson_arr_get(p, 0)) ||
+            !yyjson_is_num(yyjson_arr_get(p, 1)))
+            return false;
+        ends[i] = {yyjson_get_num(yyjson_arr_get(p, 0)), yyjson_get_num(yyjson_arr_get(p, 1))};
+    }
+    return true;
+}
+
+// The same ring as far as doubles go (a billionth of its size): unedited, not merely close.
+bool sameEllipse(const geometry::Ring& a, const geometry::Ring& b) {
+    if (a.size() != b.size() || a.empty()) return false;
+    double size = 0;
+    for (const geometry::Point& p : a) size = std::max({size, std::abs(p.x), std::abs(p.y)});
+    const double tol = 1e-9 * std::max(size, 1.0);
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::abs(a[i].x - b[i].x) > tol || std::abs(a[i].y - b[i].y) > tol) return false;
+    return true;
+}
+
 double keptNumber(yyjson_val* o, const char* key, double fallback) {
     yyjson_val* v = yyjson_obj_get(o, key);
     return yyjson_is_num(v) ? yyjson_get_num(v) : fallback;
@@ -2186,8 +2212,23 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
                         }
                         return true;
                     }();
-                    if (keptType == "ELLIPSE" && hint.empty() && !circle && part.size() == 1 && part[0].size() == 129) {
-                        // A turned ellipse the reader made: its axes' ends from the model's ring
+                    geometry::Point ends[4];
+                    if (part.size() == 1 && keptEllipse(props, ends) && sameEllipse(detail::dicomEllipse(ends).ring, part[0])) {
+                        // The points the file had, while the ring is still the one read from them: a
+                        // file's axes needn't be quite perpendicular or share a center, and the
+                        // model's ring can't say so.
+                        gt = "ELLIPSE";
+                        pts = {ends[0], ends[1], ends[2], ends[3]};
+                    } else if (turned && turned->kind == detail::TurnedShape::Ellipse) {
+                        // From the angle (1.1): the major axis's ends, then the minor axis's.
+                        const double t = turned->angle * 3.14159265358979323846 / 180;
+                        const geometry::Point c = turned->center, u{std::cos(t), std::sin(t)}, v{-u.y, u.x};
+                        geometry::Point a{u.x * turned->a, u.y * turned->a}, m{v.x * turned->b, v.y * turned->b};
+                        if (turned->b > turned->a) std::swap(a, m);
+                        gt = "ELLIPSE";
+                        pts = {{c.x - a.x, c.y - a.y}, {c.x + a.x, c.y + a.y}, {c.x - m.x, c.y - m.y}, {c.x + m.x, c.y + m.y}};
+                    } else if (keptType == "ELLIPSE" && hint.empty() && !circle && part.size() == 1 && part[0].size() == 129) {
+                        // A turned ellipse a reader before 1.1 made (no hint): its axes' ends from the model's ring
                         // (position 0 the major axis's end, 32 the minor's, scaled by k).
                         geometry::Point c{0, 0};
                         for (size_t i = 0; i < 128; ++i) c = {c.x + part[0][i].x / 128, c.y + part[0][i].y / 128};
@@ -2201,11 +2242,10 @@ FormatWriteResult writeDicom(const Document& doc, const DicomWriteOptions& optio
                         gt = "ELLIPSE";
                         if (rx >= ry) pts = {{cx - rx, cy}, {cx + rx, cy}, {cx, cy - ry}, {cx, cy + ry}};
                         else pts = {{cx, cy - ry}, {cx, cy + ry}, {cx - rx, cy}, {cx + rx, cy}};
-                    } else if (outer.size() == 4 && (aligned || keptType == "RECTANGLE") && keptType != "POLYGON") {
-                        gt = "RECTANGLE";
+                    } else if (outer.size() == 4 && (aligned || keptType == "RECTANGLE" || turned) && keptType != "POLYGON") {
+                        gt = "RECTANGLE";  // axis-aligned, or turned (an angle hint that fits)
                         pts = outer;
                     } else {
-                        if (turned) count("shape hint", "turned ellipses and rectangles written as polygons");
                         gt = "POLYGON";
                         pts = outer;
                     }

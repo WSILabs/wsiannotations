@@ -47,6 +47,16 @@ struct TurnedShape {
 // value when the angle isn't 0 and fits, model.md's rule.
 std::optional<TurnedShape> turnedShape(const Geometry& g, const std::string& shape, double angle);
 
+// A DICOM ELLIPSE (its major axis's ends, then its minor's) as the model's ring: axis-aligned
+// within 1e-6 of its size (angle 0), else turned to the major axis, angle in -90 to 90. The
+// reader makes it, and the writer makes it again to tell whether a ring still fits the
+// points the reader kept.
+struct DicomEllipse {
+    geometry::Ring ring;
+    double angle;
+};
+DicomEllipse dicomEllipse(const geometry::Point (&p)[4]);
+
 // The angle hint written for a shape turned `radians`: degrees, wrapped to -180..180, with
 // the noise of the conversion rounded off; 0 for no hint.
 double angleDegrees(double radians);
@@ -71,6 +81,11 @@ std::string plainDecimal(double v);
 // of those, and on an exact tie the even one. By yyjson, not printf: msvcrt.dll's printf (old
 // MinGW runtimes) rounds exact ties away from zero.
 double shortestFloat(float x);
+// Its text appended ("20.4", "20"), for a caller that writes it, without reading it back; and
+// a double's shortest text the same way (yyjson's, the same on every runtime: much quicker
+// than shortestNumber, for numbers written by the million).
+void appendShortestFloat(std::string* out, float x);
+void appendShortest(std::string* out, double x);
 
 // A polygon with holes as one open ring, each hole joined to the outline by a cut walked in
 // and back out (COCO's polygons have no holes). Fills the same under even-odd and nonzero.

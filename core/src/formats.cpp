@@ -1613,6 +1613,7 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
         const std::vector<double> nv = dicom::numbers(find(g, tag(0x006A, 0x000C)));
         const size_t n = nv.empty() ? 0 : static_cast<size_t>(nv[0]);
         const dicom::Element* pc = find(g, tag(0x0066, 0x0016));
+        const bool floats = pc != nullptr;  // OF, not OD: kept points written as the floats they are
         if (!pc) pc = find(g, tag(0x0066, 0x0022));
         const std::vector<double> c = dicom::numbers(pc);
         if (!pc) warn(&r.issues, "feature-skipped", "group " + lid + " has no point coordinates", path);
@@ -1708,7 +1709,8 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                 continue;
             }
             Obj props;
-            std::string hint;
+            std::string hint, points;  // points: an ELLIPSE's as the file has them
+            double angle = 0;
             if (type == "POINT") {
                 f.geometry = makeGeometry(GeometryType::Point, {{pts[0]}});
             } else if (type == "RECTANGLE") {
@@ -1724,24 +1726,43 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                     aligned = level(p.x - q.x, size) || level(p.y - q.y, size);
                 }
                 if (aligned && level(w - h, size) && std::min(w, h) > 1e-6 * size) hint = "square";
-            } else if (type == "ELLIPSE") {
-                // The major axis's ends, then the minor axis's.
-                const geometry::Point p0 = pts[0], p1 = pts[1], p2 = pts[2], p3 = pts[3];
-                const double cx = (p0.x + p1.x) / 2, cy = (p0.y + p1.y) / 2;
-                const double major = std::hypot(p1.x - p0.x, p1.y - p0.y) / 2, minor = std::hypot(p3.x - p2.x, p3.y - p2.y) / 2;
-                const double size = std::max(major, minor);
-                if (level(p1.y - p0.y, size) && level(p3.x - p2.x, size)) {
-                    f.geometry = makeGeometry1(GeometryType::Polygon, ellipseRing(cx, cy, major, minor));
-                    hint = "ellipse";
-                } else if (level(p1.x - p0.x, size) && level(p3.y - p2.y, size)) {
-                    f.geometry = makeGeometry1(GeometryType::Polygon, ellipseRing(cx, cy, minor, major));
-                    hint = "ellipse";
-                } else {  // turned: the model's ring, rotated to the major axis
-                    const double t = std::atan2(p1.y - p0.y, p1.x - p0.x), ct = std::cos(t), st = std::sin(t);
-                    geometry::Ring ring = ellipseRing(0, 0, major, minor);
-                    for (geometry::Point& p : ring) p = {cx + p.x * ct - p.y * st, cy + p.x * st + p.y * ct};
-                    f.geometry = makeGeometry1(GeometryType::Polygon, std::move(ring));
+                if (!aligned && size > 0) {
+                    // Turned: the angle of its first side (in -90 to 90), when it's a rectangle.
+                    constexpr double pi = 3.14159265358979323846;
+                    double t = std::atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+                    if (t > pi / 2) t -= pi;
+                    else if (t <= -pi / 2) t += pi;
+                    const double a = detail::angleDegrees(t);
+                    const bool square = level(std::hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) -
+                                                  std::hypot(pts[2].x - pts[1].x, pts[2].y - pts[1].y), size);
+                    if (detail::turnedShape(f.geometry, square ? "square" : "", a)) {
+                        angle = a;
+                        if (square) hint = "square";
+                    }
                 }
+            } else if (type == "ELLIPSE") {
+                // The major axis's ends, then the minor axis's: the model's ring with the ellipse
+                // hint, and an angle when turned. The points are kept (dicom.points, below): a
+                // file's axes needn't be quite perpendicular, or quite share a center, and the
+                // writer puts them back while the ring still fits them.
+                const geometry::Point ends[4] = {pts[0], pts[1], pts[2], pts[3]};
+                detail::DicomEllipse e = detail::dicomEllipse(ends);
+                f.geometry = makeGeometry1(GeometryType::Polygon, std::move(e.ring));
+                hint = "ellipse";
+                angle = e.angle;
+                points.reserve(96);
+                auto value = [&](double v) {
+                    if (floats) detail::appendShortestFloat(&points, float(v));
+                    else detail::appendShortest(&points, v);
+                };
+                for (const geometry::Point& p : ends) {
+                    points += points.empty() ? "[[" : ",[";
+                    value(p.x);
+                    points += ',';
+                    value(p.y);
+                    points += ']';
+                }
+                points += ']';
             } else if (type == "POLYGON" && pts.size() >= 3) {
                 f.geometry = makeGeometry1(GeometryType::Polygon, closedRing(std::move(pts)));
             } else if (pts.size() >= 2) {
@@ -1760,11 +1781,21 @@ ReadResult readDicom(std::string_view bytes, const ReadOptions& options) {
                 continue;
             }
             if (!hint.empty()) props.str("shape", hint);
+            if (angle != 0) {
+                std::string a;
+                detail::appendShortest(&a, angle);
+                props.add("angle", a);
+            }
             if (!classification.empty()) props.add("classification", classification);
-            if (!measured[i].empty()) {
-                Obj m;
-                for (const auto& [name, value] : measured[i]) m.add(name, number(value));
-                props.add("dicom", Obj().add("measurements", m.json()).json());
+            if (!measured[i].empty() || !points.empty()) {
+                Obj d;
+                if (!measured[i].empty()) {
+                    Obj m;
+                    for (const auto& [name, value] : measured[i]) m.add(name, number(value));
+                    d.add("measurements", m.json());
+                }
+                if (!points.empty()) d.add("points", points);
+                props.add("dicom", d.json());
             }
             f.properties = props.json();
             layer.features.push_back(std::move(f));
@@ -2594,6 +2625,26 @@ geometry::Ring rotated(geometry::Ring r, double cx, double cy, double rotation) 
     return wsiannotations::rotated(std::move(r), cx, cy, rotation);
 }
 bool dsaColor(const std::string& s, Rgb* rgb, double* alpha) { return wsiannotations::dsaColor(s, rgb, alpha); }
+
+DicomEllipse dicomEllipse(const geometry::Point (&p)[4]) {
+    const double cx = (p[0].x + p[1].x) / 2, cy = (p[0].y + p[1].y) / 2;
+    const double major = std::hypot(p[1].x - p[0].x, p[1].y - p[0].y) / 2, minor = std::hypot(p[3].x - p[2].x, p[3].y - p[2].y) / 2;
+    const double size = std::max(major, minor);
+    if (level(p[1].y - p[0].y, size) && level(p[3].x - p[2].x, size))
+        return {wsiannotations::ellipseRing(cx, cy, major, minor), 0};
+    if (level(p[1].x - p[0].x, size) && level(p[3].y - p[2].y, size))
+        return {wsiannotations::ellipseRing(cx, cy, minor, major), 0};
+    // Turned: the model's ring turned to the major axis, its first position the axis's end
+    // toward +x (an angle in -90 to 90, model.md, "Shape hints").
+    constexpr double pi = 3.14159265358979323846;
+    double t = std::atan2(p[1].y - p[0].y, p[1].x - p[0].x);
+    if (t > pi / 2) t -= pi;
+    else if (t <= -pi / 2) t += pi;
+    const double ct = std::cos(t), st = std::sin(t);
+    geometry::Ring ring = wsiannotations::ellipseRing(0, 0, major, minor);
+    for (geometry::Point& q : ring) q = {cx + q.x * ct - q.y * st, cy + q.x * st + q.y * ct};
+    return {std::move(ring), angleDegrees(t)};
+}
 
 }  // namespace detail
 

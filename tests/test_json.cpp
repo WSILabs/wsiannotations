@@ -11,6 +11,7 @@
 #include "doctest.h"
 #include "wsiannotations/formats.hpp"
 #include "wsiannotations/json.hpp"
+#include "internal.hpp"
 #include "yyjson.h"
 
 using namespace wsiannotations;
@@ -1527,4 +1528,67 @@ TEST_CASE("angle (1.1): HistomicsTK's turned ellipses, rectangles and squares co
     }
     CHECK(w.text.find(R"("type": "ellipse")") != std::string::npos);  // (written pretty)
     CHECK(w.text.find(R"("rotation": 0.523598775598)") != std::string::npos);
+}
+
+TEST_CASE("angle (1.1): DICOM's turned ellipses and rectangles, and an ellipse's points as the file had them") {
+    // A document read from DICOM (it needs no slide to go back), its features replaced.
+    Document d = readAnnotations(slurpFile(WSIANNOTATIONS_SOURCE_DIR "/corpus/formats/dicom/TCGA-AA-3712-01Z-00-DX1.nuclei.dcm")).document;
+    auto feature = [](const std::string& id, const std::string& props, const std::string& geom) {
+        Feature f = readJson(doc(::feature("\"" + id + "\"", props, geom))).document.layers[0].features[0];
+        return f;
+    };
+    // Axes 1e-4 px off perpendicular, and off center, as IDC's are: the ring can't say so.
+    const geometry::Point ends[4] = {{100, 100}, {300, 200}, {190.0001, 170}, {210, 130.0002}};
+    const detail::DicomEllipse e = detail::dicomEllipse(ends);
+    CHECK(e.angle == doctest::Approx(26.565051177));
+    Feature inexact;
+    inexact.id = "inexact";
+    inexact.geometry.type = GeometryType::Polygon;
+    inexact.geometry.parts = {{e.ring}};
+    inexact.properties = R"({"shape":"ellipse","dicom":{"points":[[100,100],[300,200],[190.0001,170],[210,130.0002]]}})";
+    Feature moved = inexact;  // the same, one px over: the points no longer fit it, the angle does
+    moved.id = "moved";
+    moved.properties = R"({"shape":"ellipse","angle":)" + std::to_string(e.angle) +
+                       R"(,"dicom":{"points":[[100,100],[300,200],[190.0001,170],[210,130.0002]]}})";
+    for (auto& p : moved.geometry.parts[0][0]) p.x += 1;
+    d.layers.resize(1);
+    d.layers[0].features = {feature("ellipse", R"({"shape":"ellipse","angle":30})", turnedEllipse(500, 400, 120, 40, 30)),
+                            inexact, moved};
+    // The rectangles in a layer of their own: one read from a POLYGON group keeps it.
+    Layer boxes;
+    boxes.id = "boxes";
+    boxes.name = "Boxes";
+    boxes.features = {feature("rectangle", R"({"angle":20})", turnedRectangle(500, 500, 200, 80, 20)),
+                      feature("square", R"({"shape":"square","angle":-45})", turnedRectangle(800, 300, 100, 100, -45))};
+    d.layers.push_back(boxes);
+    DicomWriteOptions o;
+    o.sopInstanceUid = "2.25.1";
+    o.seriesInstanceUid = "2.25.2";
+    const FormatWriteResult w = writeDicom(d, o);
+    CHECK_FALSE(dropped(w, "turned"));
+    const ReadResult back = readAnnotations(w.text);
+    std::vector<const Feature*> all;  // in groups by graphic type
+    for (const Layer& l : back.document.layers)
+        for (const Feature& f : l.features) all.push_back(&f);
+    REQUIRE(all.size() == 5);
+    auto has = [&](const std::string& text) {
+        int n = 0;
+        for (const Feature* f : all) n += f->properties.find(text) != std::string::npos;
+        return n;
+    };
+    CHECK(has(R"("shape":"ellipse")") == 3);
+    CHECK(has(R"("angle":30)") == 1);
+    CHECK(has(R"("angle":20)") == 1);
+    CHECK(has(R"("shape":"square")") == 1);
+    CHECK(has(R"("angle":-45)") == 1);
+    // The inexact ellipse's points come back as they were; the moved one's are the ellipse's own.
+    CHECK(has(R"("points":[[100,100],[300,200],[190.0001,170],[210,130.0002]])") == 1);
+    CHECK(has(R"("points":[[101,100],[301,200],[191.0001,170],[211,130.0002]])") == 0);
+    // Every turned shape came back the shape it went as.
+    for (const Feature* f : all) {
+        INFO(f->properties);
+        CHECK(f->geometry.type == GeometryType::Polygon);
+        const size_t n = f->geometry.parts[0][0].size();
+        CHECK((n == 129 || n == 5));
+    }
 }

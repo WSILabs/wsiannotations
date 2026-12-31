@@ -18,7 +18,16 @@ angle fits its ring.
 repair an angle outside -180 to 180 by whole turns and leave out one of no turn.
 HistomicsTK's turned ellipses, rectangles and squares read with the hint (their rotation in
 degrees) and are written turned from it, wherever they came from. Formats with no turned
-shapes (Aperio, NDPA, ASAP, and DICOM until its PR) write them as polygons and report it.
+shapes (Aperio, NDPA, ASAP) write them as polygons and report it.
+
+**DICOM: turned ellipses and rectangles, and ellipses written back as they were.** A turned
+`ELLIPSE` reads with the ellipse and `angle` hints (it had none), a turned `RECTANGLE` with
+the `angle` hint, and both are written turned from the hint. An `ELLIPSE`'s 4 points are kept
+as `dicom.points` and written back while the ring is still the one read from them: IDC's 2024
+Connectathon ellipses, whose axes are 1e-4 px off perpendicular, now rewrite byte for byte,
+as floats (TCGA-AF-2687: 11.5 MiB, as the source, where the rewrite was 21.8 MiB of doubles;
+TCGA-AF-2690's 1.15 million too), directly and through canonical JSON. The kept points add
+about 2% to such a file's JSON, and 0.7 s to reading its 335,628 ellipses (about 4 s).
 
 **Writers use a shape hint only where it fits.** An ellipse hint on a ring that isn't the
 model's axis-aligned ellipse (a turned one, or one edited since) was written to Aperio,
