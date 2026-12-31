@@ -59,7 +59,8 @@ Expected in the next few months:
       included (QuPath's `[r, g, b]` only in the QuPath writer). Deferred: the rest of
       step 7. Dropped: "hidden is not dropped" (an app's simplified view is for authoring
       only, so it's the app's concern, not the format's).
-- [x] Tag v1 of the spec: `spec-1.0` (2026-12-04), on the maintainer's approval.
+- [x] Tag v1 of the spec: `spec-1.0` (2026-12-04), on the maintainer's approval; `spec-1.1`
+      (2026-12-30, the `angle` hint) with release 0.1.8.
 
 ### 2. Conformance corpus: [corpus/](corpus/README.md)
 
@@ -534,8 +535,8 @@ tick them off here.
       Cornish's LLC, likely once the LLC does business as WSILabs, takes a signed
       assignment (a draft exists) and a check of employment or institutional agreements
       for IP clauses.
-- [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes.
-- [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0` (then 0.1.1, 2026-12-23, 0.1.2, 2026-12-24, the first with the Go module, 0.1.3, the same day, as wsiannotations, 0.1.4, with groups as classes, 0.1.5, 2026-12-25, with the geometry fixes, 0.1.6, 2026-12-26, with valid slivers and quick validity, and 0.1.7, 2026-12-30, with faster DICOM and JSON), published as a GitHub release
+- [x] **Spec 1.0:** tagging approved (2026-12-04); tagged `spec-1.0` on the merge of the 1.0 changes; `spec-1.1` with release 0.1.8 (2026-12-30).
+- [x] **Releases** (2026-12-14): 0.1.0, tagged `v0.1.0` (then 0.1.1, 2026-12-23, 0.1.2, 2026-12-24, the first with the Go module, 0.1.3, the same day, as wsiannotations, 0.1.4, with groups as classes, 0.1.5, 2026-12-25, with the geometry fixes, 0.1.6, 2026-12-26, with valid slivers and quick validity, 0.1.7, 2026-12-30, with faster DICOM and JSON, and 0.1.8, the same day, with spec 1.1's turned shapes), published as a GitHub release
       only, not on PyPI (PyPI can be added at a later release; a PyPI version can't be
       re-uploaded). A version tag makes `wheels.yml` build every wheel and the sdist and
       publish them with the version's `CHANGELOG.md` section as notes; it refuses a tag that
