@@ -4,7 +4,7 @@ The library, the C API, the Python package and the browser build share one versi
 canonical model's spec version (`wsiAnnotations.version` in documents, `spec_version` in
 Python) is separate: several library versions read the same spec.
 
-## 0.1.8 (unreleased)
+## 0.1.8 (2026-12-30)
 
 **Spec 1.1: the `angle` hint.** A turned ellipse, rectangle or square keeps its polygon,
 as in 1.0, and says how far it's turned (`angle`, degrees, clockwise on screen), so

@@ -1,7 +1,6 @@
 # Canonical annotation model
 
-**Status:** spec 1.0, tagged `spec-1.0` on 2026-12-04; 1.1 (the `angle` hint) in progress,
-tagged when a library release writes it. Draft 1 (2026-11-29) settled the
+**Status:** spec 1.1, tagged `spec-1.1` on 2026-12-30 (1.0, `spec-1.0`, on 2026-12-04). Draft 1 (2026-11-29) settled the
 questions left open in draft 0, and the 1.0 scope (classes and layers, codes, provenance,
 colors) was settled on 2026-12-04; see [Decisions](#decisions). It started from what
 openscope reads and writes: QuPath's GeoJSON conventions plus wsi-viewer's layer
@@ -403,7 +402,7 @@ it, and a document can carry it in an optional `slide` block:
 | Version | Adds |
 |---------|------|
 | 1.0 (2026-12-04) | |
-| 1.1 | The `angle` hint: turned ellipses, rectangles and squares ([Shape hints](#shape-hints)). |
+| 1.1 (2026-12-30) | The `angle` hint: turned ellipses, rectangles and squares ([Shape hints](#shape-hints)). |
 
 ## Gaps in today's apps
 
